@@ -39,10 +39,11 @@ import {
   proxyToCanvasServer,
   resolveCanvasWebDist,
 } from './services/canvas-embed.js'
-import { DATA_ROOT } from './utils/paths.js'
+import { materializeSamplePackMedia } from './services/sample-canvas.js'
+import { DATA_ROOT, PROJECT_ROOT } from './utils/paths.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const projectRoot = path.resolve(__dirname, '../..')
+const projectRoot = PROJECT_ROOT || path.resolve(__dirname, '../..')
 
 const app = new Hono()
 
@@ -139,16 +140,19 @@ const canvasDevUrl = (process.env.CANVAS_WEB_DEV_URL || '').replace(/\/$/, '')
 app.get('/canvas', (c) => c.redirect('/canvas/', 302))
 
 if (canvasWebReady(projectRoot)) {
-  const distRel = path.relative(process.cwd(), canvasDist).replace(/\\/g, '/') || '.'
+  // 与 FRONTEND_DIST 一致：优先绝对路径（桌面版 resources/canvas-web）
+  const canvasRoot = path.isAbsolute(canvasDist)
+    ? canvasDist
+    : (path.relative(process.cwd(), canvasDist).replace(/\\/g, '/') || '.')
   app.use('/canvas/*', serveStatic({
-    root: distRel,
+    root: canvasRoot,
     rewriteRequestPath: (p) => {
       const stripped = p.replace(/^\/canvas\/?/, '/') || '/index.html'
       return stripped
     },
   }))
   app.get('/canvas/*', serveStatic({
-    root: distRel,
+    root: canvasRoot,
     path: 'index.html',
   }))
 } else if (canvasDevUrl) {
@@ -186,5 +190,6 @@ console.log(`🚀 Lotus Shorts TS server on http://localhost:${port} (mode=${APP
 await ensureDefaultAdmin()
 await resumeInterruptedTasks()
 await ensureCanvasServer({ projectRoot, dataRoot: DATA_ROOT })
+materializeSamplePackMedia()
 
 serve({ fetch: app.fetch, port })

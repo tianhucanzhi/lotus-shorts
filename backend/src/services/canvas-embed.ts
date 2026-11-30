@@ -71,6 +71,9 @@ export async function ensureCanvasServer(opts: {
       PUBLIC_API_PREFIX: '/canvas-api',
       UPSTREAM: process.env.CANVAS_UPSTREAM || process.env.UPSTREAM || 'https://real-api.yunfm.cn',
       FRONTEND_DIST: '',
+      // 桌面版 backend 跑在 Electron utilityProcess 内，execPath 是 Electron；
+      // 子进程需按 Node 解释 canvas-server 入口
+      ELECTRON_RUN_AS_NODE: '1',
     }
 
     child = spawn(process.execPath, [entry], {

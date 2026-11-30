@@ -12,11 +12,13 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-// src/utils → 上三级为仓库根
+// src/utils → 上三级为仓库根；打包后 backend.mjs 的相对推断不可靠，桌面版注入 LOTUS_PROJECT_ROOT
 const repoRoot = path.resolve(__dirname, '../../..')
 
 /** 仓库根（含 backend/ canvas-web/ canvas-server/） */
-export const PROJECT_ROOT = repoRoot
+export const PROJECT_ROOT = process.env.LOTUS_PROJECT_ROOT
+  ? path.resolve(process.env.LOTUS_PROJECT_ROOT)
+  : repoRoot
 
 export const DATA_ROOT = process.env.LOTUS_DATA_DIR
   || (process.env.STORAGE_PATH

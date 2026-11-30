@@ -35,6 +35,38 @@ function packDir(key: string) {
   return path.join(PROJECT_ROOT, 'backend', 'assets', 'canvas-samples', key)
 }
 
+/**
+ * 将模板包 media/ 落到 DATA_ROOT（如 media/static/merged/xxx.mp4 → data/static/merged/xxx.mp4）。
+ * 桌面版 / 新机器无本地合成文件时，拼接成片预览依赖此步骤。
+ */
+export function materializeSamplePackMedia(key: string = CANVAS_SAMPLE_KEY): number {
+  const mediaRoot = path.join(packDir(key), 'media')
+  if (!fs.existsSync(mediaRoot)) return 0
+  let copied = 0
+  const walk = (dir: string, rel = '') => {
+    for (const name of fs.readdirSync(dir)) {
+      const abs = path.join(dir, name)
+      const st = fs.statSync(abs)
+      const relPath = rel ? path.join(rel, name) : name
+      if (st.isDirectory()) {
+        walk(abs, relPath)
+        continue
+      }
+      const dest = path.join(DATA_ROOT, relPath)
+      fs.mkdirSync(path.dirname(dest), { recursive: true })
+      if (!fs.existsSync(dest) || fs.statSync(dest).size !== st.size) {
+        fs.copyFileSync(abs, dest)
+        copied += 1
+      }
+    }
+  }
+  walk(mediaRoot)
+  if (copied > 0) {
+    console.log(`[sample-canvas] materialized ${copied} media file(s) for ${key} → ${DATA_ROOT}`)
+  }
+  return copied
+}
+
 function loadPack(key: string): { manifest: any; graph: any } | null {
   const dir = packDir(key)
   const manifestPath = path.join(dir, 'manifest.json')
@@ -121,6 +153,7 @@ export async function ensureSampleCanvasForUser(userId: number): Promise<{ proje
 
   try {
     await ensureCanvasServer({ projectRoot: PROJECT_ROOT, dataRoot: DATA_ROOT })
+    materializeSamplePackMedia(CANVAS_SAMPLE_KEY)
     await claimUnownedIfFirstUser(userId)
 
     const pack = loadPack(CANVAS_SAMPLE_KEY)
@@ -230,6 +263,8 @@ export async function ensureStandaloneSampleCanvas(): Promise<{ projectId: strin
   if (!pack) return { projectId: null }
   try {
     await ensureCanvasServer({ projectRoot: PROJECT_ROOT, dataRoot: DATA_ROOT })
+    // 已有示例项目也要落盘媒体（否则拼接成片 /static/merged 为空）
+    materializeSamplePackMedia(CANVAS_SAMPLE_KEY)
     const projectId = `canvas_sample_${CANVAS_SAMPLE_KEY}`
     const listResp = await fetch(`http://${CANVAS_SERVER_HOST}:${CANVAS_SERVER_PORT}/api/projects`, {
       signal: AbortSignal.timeout(8_000),
