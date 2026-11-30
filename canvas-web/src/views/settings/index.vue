@@ -29,6 +29,7 @@ import { applyLotusChannel, listLotusChannels, bridgeLotusAiConfigs } from '@/lo
 
 const { t } = useI18n()
 const { isDark } = useTheme()
+const baseUrl = import.meta.env.BASE_URL || '/canvas/'
 // 厂商图标主题变体跟随明暗切换
 const iconTheme = computed(() => (isDark.value ? 'dark' : 'light'))
 
@@ -412,7 +413,7 @@ const modelTypeDisplay = (type) => getLocalModelTypes()[String(type).split(',')[
           :class="{ active: activeSection === 'chatfire' }"
           @click="activeSection = 'chatfire'"
         >
-          <img src="/canvas/brand/firelumi-mark.png?v=20261002" class="nav-icon-img" alt="Real-API" />
+          <img :src="`${baseUrl}brand/firelumi-mark.png?v=20261002`" class="nav-icon-img" alt="Real-API" />
           <span class="nav-label">Real-API</span>
           <span v-if="cfCurrentKey && catalogMode === 'gateway'" class="status-dot on" :title="$t('settings.chatfire.connected')"></span>
         </button>
@@ -459,7 +460,7 @@ const modelTypeDisplay = (type) => getLocalModelTypes()[String(type).split(',')[
       <!-- Real-API / 网关 -->
       <section v-if="activeSection === 'chatfire'" class="pane">
         <div class="pane-head">
-          <img src="/canvas/brand/firelumi-mark.png?v=20261002" class="pane-icon" alt="Real-API" />
+          <img :src="`${baseUrl}brand/firelumi-mark.png?v=20261002`" class="pane-icon" alt="Real-API" />
           <h1>Real-API</h1>
           <n-tag v-if="cfCurrentKey" type="success">{{ $t('settings.chatfire.connected') }}</n-tag>
         </div>

@@ -4,7 +4,7 @@
       <a href="/app" class="brand-home" :title="$t('canvas.toolbar.brandHomeTitle')">
         <span class="brand-mark">
           <img
-            src="/canvas/brand/lotus-logo.png?v=20260329"
+            :src="`${baseUrl}brand/lotus-logo.png?v=20261130d`"
             class="brand-icon"
             alt=""
           />
@@ -283,6 +283,7 @@ import {
 
 const { isDark, toggleTheme } = useTheme()
 const { t, locale } = useI18n()
+const baseUrl = import.meta.env.BASE_URL || '/canvas/'
 
 const props = defineProps({
   projectId: { type: String, default: '' },
