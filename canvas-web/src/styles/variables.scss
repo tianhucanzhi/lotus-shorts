@@ -1,0 +1,95 @@
+// ============ Design Tokens (light) ============
+// 与莲花短剧 frontend/app/assets/studio.css 浅色同源：暖色陶土 × 奶油纸感
+:root {
+  color-scheme: light;
+  --cf-bg-page: #f6f2e8;
+  --cf-bg-surface: #fffdf8;
+  --cf-bg-elevated: #fffdf8;
+  --cf-bg-subtle: #f3eee3;
+  --cf-border: rgba(20, 17, 12, 0.12);
+  --cf-border-strong: rgba(20, 17, 12, 0.2);
+  // 画布连线：暖灰描边，奶油底上可辨
+  --cf-edge-stroke: rgba(20, 17, 12, 0.28);
+  --cf-text-primary: #14110c;
+  --cf-text-secondary: #5c5548;
+  --cf-text-tertiary: #7b7265;
+  --cf-text-on-brand: #ffffff;
+  --cf-brand: #c45a48;
+  --cf-brand-hover: #a33b2b;
+  --cf-brand-pressed: #8c3124;
+  --cf-brand-soft: rgba(163, 59, 43, 0.1);
+  --cf-brand-soft-strong: rgba(196, 90, 72, 0.18);
+  --cf-success: #4a7a54;
+  --cf-success-soft: rgba(74, 122, 84, 0.12);
+  --cf-warning: #b08a45;
+  --cf-warning-soft: rgba(176, 138, 69, 0.14);
+  --cf-error: #a33b2b;
+  --cf-error-soft: rgba(163, 59, 43, 0.12);
+  --cf-info: #5b6f8a;
+  --cf-info-soft: rgba(91, 111, 138, 0.12);
+  --cf-neutral-soft: rgba(20, 17, 12, 0.08);
+  --cf-scrim: rgba(20, 17, 12, 0.45);
+  --cf-radius-sm: 8px;
+  --cf-radius-md: 10px;
+  --cf-radius-lg: 14px;
+  --cf-radius-xl: 18px;
+  --cf-shadow-sm: 0 1px 2px rgba(20, 17, 12, 0.04), 0 4px 14px rgba(20, 17, 12, 0.06);
+  --cf-shadow-md: 0 4px 14px rgba(20, 17, 12, 0.06), 0 16px 40px rgba(20, 17, 12, 0.1);
+  --cf-shadow-lg: 0 8px 20px rgba(20, 17, 12, 0.08), 0 24px 56px rgba(20, 17, 12, 0.12);
+  --cf-sidebar-width: 200px;
+
+  // ============ Playground Tokens（陶土主色 + 点缀金） ============
+  --pg-accent: var(--cf-brand);
+  --pg-accent-hover: var(--cf-brand-hover);
+  --pg-accent-pressed: var(--cf-brand-pressed);
+  --pg-accent-soft: var(--cf-brand-soft);
+  --pg-accent-soft-strong: var(--cf-brand-soft-strong);
+  --pg-accent-gradient: linear-gradient(135deg, #c45a48 0%, #b08a45 100%);
+  --pg-method-post: #5b6f8a;
+  --pg-method-get: #4a7a54;
+  --pg-method-other: #7b7265;
+}
+
+// ============ Design Tokens (dark) ============
+html.dark {
+  color-scheme: dark;
+  // slate 蓝灰暗色体系——与 chatfire-gateway(platform) / huobao-drama 完全同源
+  --cf-bg-page: #0b0f16;
+  --cf-bg-surface: #131a24;
+  --cf-bg-elevated: #182230;
+  --cf-bg-subtle: rgba(148, 163, 184, .08);
+  --cf-border: rgba(148, 163, 184, .14);
+  --cf-border-strong: rgba(148, 163, 184, .28);
+  // 画布连线：slate 系加深一档，保证深灰底上可见
+  --cf-edge-stroke: rgba(148, 163, 184, .45);
+  --cf-text-primary: #f1f5f9;
+  --cf-text-secondary: rgba(226, 232, 240, .65);
+  --cf-text-tertiary: #8b94a3;
+  --cf-text-on-brand: #2a1503;
+  // 暗色品牌色提亮为蜜桃橙（gateway/drama 同值），叠 slate 底不发闷
+  --cf-brand: #ffb076;
+  --cf-brand-hover: #ffc194;
+  --cf-brand-pressed: #f5934e;
+  --cf-brand-soft: rgba(255, 176, 118, .14);
+  --cf-brand-soft-strong: rgba(255, 176, 118, .24);
+  --cf-success: #4ade80;
+  --cf-success-soft: rgba(74, 222, 128, .14);
+  --cf-warning: #fbbf24;
+  --cf-warning-soft: rgba(251, 191, 36, .14);
+  --cf-error: #f87171;
+  --cf-error-soft: rgba(248, 113, 113, .14);
+  --cf-info: #60a5fa;
+  --cf-info-soft: rgba(96, 165, 250, .14);
+  --cf-neutral-soft: rgba(148, 163, 184, .16);
+  --cf-scrim: rgba(0, 0, 0, .6);
+  --cf-shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --cf-shadow-md: 0 4px 14px rgba(0, 0, 0, .35);
+  --cf-shadow-lg: 0 16px 40px rgba(0, 0, 0, .5);
+
+  // ============ Playground（演武场）Tokens(灰 + 橙点缀 · dark) ============
+  // 主色引用 --cf-brand,自动跟随暗色品牌值;仅渐变在此覆盖为暗色适配
+  --pg-accent-gradient: linear-gradient(135deg, #ffb076 0%, #ff9a5c 100%);
+  --pg-method-post: #60a5fa;
+  --pg-method-get: #4ade80;
+  --pg-method-other: #8b94a3;
+}

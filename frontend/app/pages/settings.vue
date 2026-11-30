@@ -363,7 +363,7 @@
               @click="selectComfyuiKind(k.kind)"
             >
               <span class="agent-type-badge comfyui-kind-badge">
-                <ImageIcon v-if="k.kind === 't2i'" :size="14" />
+                <ImageIcon v-if="k.kind === 't2i' || k.kind === 't2i_minimax'" :size="14" />
                 <Images v-else-if="k.kind === 'i2i'" :size="14" />
                 <Clapperboard v-else :size="14" />
               </span>
@@ -374,7 +374,7 @@
           <div class="settings-scroll skills-main">
             <div class="settings-head skills-head">
               <div class="provider-badge skills-head-badge" data-provider="comfyui">
-                <ImageIcon v-if="comfyuiKind === 't2i'" :size="16" />
+                <ImageIcon v-if="comfyuiKind === 't2i' || comfyuiKind === 't2i_minimax'" :size="16" />
                 <Images v-else-if="comfyuiKind === 'i2i'" :size="16" />
                 <Clapperboard v-else :size="16" />
               </div>
@@ -419,6 +419,24 @@
                   <div class="comfyui-node-card">
                     <span class="comfyui-node-key">latent</span>
                     <span class="comfyui-node-val mono">{{ comfyuiNodes.latent }}</span>
+                  </div>
+                </div>
+                <div v-else-if="comfyuiNodes && comfyuiKind === 't2i_minimax'" class="comfyui-node-grid">
+                  <div class="comfyui-node-card">
+                    <span class="comfyui-node-key">conditioning</span>
+                    <span class="comfyui-node-val mono">{{ comfyuiNodes.conditioning }}</span>
+                  </div>
+                  <div class="comfyui-node-card">
+                    <span class="comfyui-node-key">prompt</span>
+                    <span class="comfyui-node-val mono">{{ comfyuiNodes.prompt }}</span>
+                  </div>
+                  <div class="comfyui-node-card">
+                    <span class="comfyui-node-key">sampler</span>
+                    <span class="comfyui-node-val mono">{{ comfyuiNodes.sampler }}</span>
+                  </div>
+                  <div v-if="comfyuiNodes.resolution" class="comfyui-node-card">
+                    <span class="comfyui-node-key">resolution</span>
+                    <span class="comfyui-node-val mono">{{ comfyuiNodes.resolution }}</span>
                   </div>
                 </div>
                 <div v-else-if="comfyuiNodes && comfyuiKind === 'i2i'" class="comfyui-node-grid">
@@ -991,7 +1009,13 @@ const REAL_API_TEXT_MODELS = [
   'deepseek-v4.1-flash',
   'deepseek-v4-flash',
   'deepseek-v4-pro',
+  'gpt-6.2-astra',
   'gpt-6-astra',
+  'claude fable 5.2',
+  'claude opus 5.5',
+  'gemini-4-hydrogen',
+  'qwen4-max',
+  'qwen3.8-flash',
   'qwen3.8-max',
   'qwen3.8-max-real-api',
   'glm-5.3-flash',
@@ -999,16 +1023,14 @@ const REAL_API_TEXT_MODELS = [
   'gpt-5.6',
   'gpt-5.5',
   'gemini-3.8-flash',
-  'gemini-3.1-pro-preview',
-  'grok-4.6',
+  'grok-4.7',
   'kimi-k3',
   'minimax-m3',
-  'claude-opus-5',
-  'claude sonnet 5',
-  'claude fable 5.1',
   'gpt-5.4-mini',
   'gpt-5.4-nano',
+  'claude sonnet 5',
   'gpt-5.3-codex',
+  'gemini-3.1-pro-preview',
 ]
 const REAL_API_IMAGE_MODELS = [
   'gpt-image-2.6-sunburst',
@@ -1020,12 +1042,12 @@ const REAL_API_IMAGE_MODELS = [
 ]
 const REAL_API_VIDEO_MODELS = [
   'doubao-seedance-2.5',
-  'kling-v4',
-  'MiniMax-H3',
+  'seedance-2-5-flash',
   'wan3.0-video',
-  'alibaba/wan-3.0',
-  'pixverse-v6',
+  'MiniMax-H3',
+  'kling-v4',
   'viduq4-preview',
+  'pixverse-v6',
 ]
 const providerPresets = {
   text: {
@@ -1038,7 +1060,7 @@ const providerPresets = {
     'real-api': { label: 'Real-API', baseUrl: REAL_API_BASE, models: [...REAL_API_IMAGE_MODELS] },
     gemini: { label: 'Gemini 官方', baseUrl: 'https://generativelanguage.googleapis.com', models: ['gemini-3-pro-image', 'gemini-3.1-flash-image'] },
     openai: { label: 'OpenAI 官方', baseUrl: 'https://api.openai.com', models: ['gpt-image-2'] },
-    comfyui: { label: 'ComfyUI 本地', baseUrl: 'http://127.0.0.1:8188', models: ['qwen-image-2512', 'qwen-image-edit-2509'] },
+    comfyui: { label: 'ComfyUI 本地', baseUrl: 'http://127.0.0.1:8188', models: ['qwen-image-2512', 'qwen-image-edit-2509', 'minimax-h3-image'] },
   },
   video: {
     'real-api': { label: 'Real-API', baseUrl: REAL_API_BASE, models: [...REAL_API_VIDEO_MODELS] },
@@ -1618,6 +1640,7 @@ async function saveStyle() {
 const comfyuiKind = ref('t2i')
 const comfyuiKinds = ref([
   { kind: 't2i', runtime_ready: true },
+  { kind: 't2i_minimax', runtime_ready: true },
   { kind: 'i2i', runtime_ready: true },
   { kind: 'i2v', runtime_ready: true },
   { kind: 'i2v_cloud', runtime_ready: true },

@@ -20,6 +20,10 @@
           <LayoutGrid :size="15" :stroke-width="1.8" />
           <span>{{ t('layout.nav.projects') }}</span>
         </NuxtLink>
+        <a href="/canvas/" class="nav-link" :class="{ active: isCanvasNavActive }">
+          <Workflow :size="15" :stroke-width="1.8" />
+          <span>{{ t('layout.nav.canvas') }}</span>
+        </a>
         <NuxtLink to="/settings" class="nav-link" :class="{ active: route.path === '/settings' }">
           <Settings :size="15" :stroke-width="1.8" />
           <span>{{ t('layout.nav.settings') }}</span>
@@ -106,7 +110,7 @@
 </template>
 
 <script setup>
-import { ChevronDown, CircleHelp, LayoutGrid, Settings, Shield, TriangleAlert } from 'lucide-vue-next'
+import { ChevronDown, CircleHelp, LayoutGrid, Settings, Shield, TriangleAlert, Workflow } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { aiConfigAPI } from '~/composables/useApi'
 import brandLogo from '~/assets/brand-logo.png'
@@ -123,6 +127,10 @@ const showAdminNav = computed(() => auth.isLoggedIn.value && auth.user.value?.ro
 const isProjectsNavActive = computed(() => {
   const p = route.path
   return p === '/app' || p.startsWith('/app/') || p === '/drama' || p.startsWith('/drama/')
+})
+const isCanvasNavActive = computed(() => {
+  const p = route.path
+  return p === '/canvas' || p.startsWith('/canvas/')
 })
 const showBrandImage = ref(true)
 const copyrightYear = new Date().getFullYear()

@@ -19,6 +19,7 @@ import stylePresets from './routes/stylePresets.js'
 import prompts from './routes/prompts.js'
 import agent from './routes/agent.js'
 import merge from './routes/merge.js'
+import canvasRoutes from './routes/canvas.js'
 import skills from './routes/skills.js'
 import comfyuiWorkflow from './routes/comfyuiWorkflow.js'
 import props from './routes/props.js'
@@ -31,6 +32,13 @@ import { authContext, requireAuthIfSaas } from './middleware/auth.js'
 import { requestLogger, errorHandler } from './middleware/logger.js'
 import { ensureDefaultAdmin } from './services/auth.js'
 import { resumeInterruptedTasks } from './services/generation.js'
+import {
+  canvasWebReady,
+  ensureCanvasServer,
+  isCanvasGatewayPath,
+  proxyToCanvasServer,
+  resolveCanvasWebDist,
+} from './services/canvas-embed.js'
 import { DATA_ROOT } from './utils/paths.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -40,13 +48,18 @@ const app = new Hono()
 
 // Middleware
 app.use('*', cors({
-  origin: ['http://localhost:3013', 'http://localhost:5679'],
+  origin: [
+    'http://localhost:3013',
+    'http://localhost:5679',
+    'http://localhost:8022',
+  ],
   credentials: true,
 }))
 app.use('*', requestLogger)
 app.use('*', errorHandler)
 app.use('*', authContext)
 app.use('/api/v1/*', requireAuthIfSaas)
+app.use('/canvas-api/*', requireAuthIfSaas)
 
 // Health check（version 供部署巡检/更新检查核对当前运行版本）
 app.get('/api/v1/health', (c) => c.json({
@@ -73,6 +86,7 @@ api.route('/style-presets', stylePresets)
 api.route('/prompts', prompts)
 api.route('/agent', agent)
 api.route('/merge', merge)
+api.route('/canvas', canvasRoutes)
 api.route('/skills', skills)
 api.route('/comfyui-workflow', comfyuiWorkflow)
 api.route('/props', props)
@@ -82,13 +96,84 @@ api.route('/server-update', serverUpdate)
 
 app.route('/api/v1', api)
 
+// ── 莲花画布：/canvas-api → canvas-server /api；网关挂载透传 ──
+app.all('/canvas-api', (c) => proxyToCanvasServer(c, '/api'))
+app.all('/canvas-api/*', (c) => {
+  const pathname = new URL(c.req.url).pathname
+  const targetPath = pathname.replace(/^\/canvas-api/, '/api') || '/api'
+  return proxyToCanvasServer(c, targetPath)
+})
+
+// 网关/厂商反代：Authorization 是上游 API Key，不能走莲花 JWT 校验。
+// 登录态只约束 /canvas-api（画布数据与队列）；模型目录 /sys、/v1 等透传即可。
+app.all('/official/*', (c) => {
+  const pathname = new URL(c.req.url).pathname
+  return proxyToCanvasServer(c, pathname)
+})
+
+for (const prefix of ['/v1beta', '/v1', '/sys', '/qwen', '/volcengine', '/vidu', '/minimax', '/zhipu'] as const) {
+  app.all(prefix, (c) => {
+    const pathname = new URL(c.req.url).pathname
+    if (!isCanvasGatewayPath(pathname)) return c.notFound()
+    return proxyToCanvasServer(c, pathname)
+  })
+  app.all(`${prefix}/*`, (c) => {
+    const pathname = new URL(c.req.url).pathname
+    return proxyToCanvasServer(c, pathname)
+  })
+}
+
 // Serve static files (storage)
-// 生成的图片/视频按 uuid 命名、内容不变，标记为 immutable 让浏览器长缓存
 app.use('/static/*', async (c, next) => {
   await next()
   if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
 })
 app.use('/static/*', serveStatic({ root: DATA_ROOT }))
+
+// 画布前端静态（base=/canvas/）
+// 开发：由 Nuxt 同一端口嵌入 canvas-web（见 frontend/vite-plugins/lotus-canvas-dev.mjs）
+// 生产：托管 canvas-web/dist；可选 CANVAS_WEB_DEV_URL 反代调试
+const canvasDist = resolveCanvasWebDist(projectRoot)
+const canvasDevUrl = (process.env.CANVAS_WEB_DEV_URL || '').replace(/\/$/, '')
+
+app.get('/canvas', (c) => c.redirect('/canvas/', 302))
+
+if (canvasWebReady(projectRoot)) {
+  const distRel = path.relative(process.cwd(), canvasDist).replace(/\\/g, '/') || '.'
+  app.use('/canvas/*', serveStatic({
+    root: distRel,
+    rewriteRequestPath: (p) => {
+      const stripped = p.replace(/^\/canvas\/?/, '/') || '/index.html'
+      return stripped
+    },
+  }))
+  app.get('/canvas/*', serveStatic({
+    root: distRel,
+    path: 'index.html',
+  }))
+} else if (canvasDevUrl) {
+  app.all('/canvas/*', async (c) => {
+    const pathname = new URL(c.req.url).pathname
+    const target = `${canvasDevUrl}${pathname}${new URL(c.req.url).search}`
+    try {
+      const incoming = c.req.raw
+      const headers = new Headers(incoming.headers)
+      headers.delete('host')
+      const init: RequestInit = { method: incoming.method, headers }
+      if (incoming.method !== 'GET' && incoming.method !== 'HEAD') {
+        Object.assign(init, { body: incoming.body, duplex: 'half' })
+      }
+      const resp = await fetch(target, init)
+      return new Response(resp.body, { status: resp.status, headers: resp.headers })
+    } catch (err: any) {
+      return c.json({ message: err?.message || '画布前端开发反代失败' }, 502)
+    }
+  })
+} else {
+  app.get('/canvas/*', (c) => c.json({
+    message: '画布前端未构建。开发请用 frontend 的 npm run dev（/canvas 已嵌入 3013）；生产请先 cd canvas-web && npm run build',
+  }, 503))
+}
 
 // Serve frontend (production build) — 桌面版由主进程注入 FRONTEND_DIST（resources/frontend）
 const distPath = process.env.FRONTEND_DIST || path.join(projectRoot, 'frontend', 'dist')
@@ -100,5 +185,6 @@ console.log(`🚀 Lotus Shorts TS server on http://localhost:${port} (mode=${APP
 
 await ensureDefaultAdmin()
 await resumeInterruptedTasks()
+await ensureCanvasServer({ projectRoot, dataRoot: DATA_ROOT })
 
 serve({ fetch: app.fetch, port })

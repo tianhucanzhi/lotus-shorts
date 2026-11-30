@@ -4,16 +4,18 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeWorkflow, type Workflow } from './resolve-nodes.js'
 import bundledT2I from './t2i.json'
+import bundledT2IMinimax from './t2i-minimax.json'
 import bundledI2I from './i2i.json'
 import bundledI2V from './i2v.json'
 import bundledI2VCloud from './i2v-cloud.json'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-export type ComfyWorkflowKind = 't2i' | 'i2i' | 'i2v' | 'i2v_cloud'
+export type ComfyWorkflowKind = 't2i' | 't2i_minimax' | 'i2i' | 'i2v' | 'i2v_cloud'
 
 const KIND_FILE: Record<ComfyWorkflowKind, string> = {
   t2i: 't2i.json',
+  t2i_minimax: 't2i-minimax.json',
   i2i: 'i2i.json',
   i2v: 'i2v.json',
   i2v_cloud: 'i2v-cloud.json',
@@ -39,6 +41,7 @@ export function loadComfyWorkflow(kind: ComfyWorkflowKind): Workflow {
     throw new Error(`读取工作区 ComfyUI 工作流失败（${overridePath}）: ${err?.message || err}`)
   }
   if (kind === 't2i') return normalizeWorkflow(structuredClone(bundledT2I))
+  if (kind === 't2i_minimax') return normalizeWorkflow(structuredClone(bundledT2IMinimax))
   if (kind === 'i2i') return normalizeWorkflow(structuredClone(bundledI2I))
   if (kind === 'i2v') return normalizeWorkflow(structuredClone(bundledI2V))
   if (kind === 'i2v_cloud') return normalizeWorkflow(structuredClone(bundledI2VCloud))

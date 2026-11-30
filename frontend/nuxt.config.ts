@@ -1,4 +1,8 @@
 import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import { lotusCanvasDevPlugin } from './vite-plugins/lotus-canvas-dev.mjs'
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 export default defineNuxtConfig({
   srcDir: 'app/',
@@ -98,11 +102,29 @@ export default defineNuxtConfig({
       ],
     },
   },
+  alias: {
+    '@lotus/model-picker': path.resolve(repoRoot, 'shared/model-picker/index.js'),
+  },
   vite: {
+    plugins: [lotusCanvasDevPlugin(repoRoot)],
     server: {
+      fs: {
+        allow: [repoRoot],
+      },
       proxy: {
         '/api': { target: 'http://localhost:5679', changeOrigin: true },
         '/static': { target: 'http://localhost:5679', changeOrigin: true },
+        // 画布 API / 网关：同源走后端（canvas-server 由后端 fork，浏览器不直连 16812）
+        '/canvas-api': { target: 'http://localhost:5679', changeOrigin: true },
+        '/v1': { target: 'http://localhost:5679', changeOrigin: true },
+        '/v1beta': { target: 'http://localhost:5679', changeOrigin: true },
+        '/sys': { target: 'http://localhost:5679', changeOrigin: true },
+        '/official': { target: 'http://localhost:5679', changeOrigin: true },
+        '/qwen': { target: 'http://localhost:5679', changeOrigin: true },
+        '/volcengine': { target: 'http://localhost:5679', changeOrigin: true },
+        '/vidu': { target: 'http://localhost:5679', changeOrigin: true },
+        '/minimax': { target: 'http://localhost:5679', changeOrigin: true },
+        '/zhipu': { target: 'http://localhost:5679', changeOrigin: true },
       },
     },
   },

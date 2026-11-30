@@ -173,6 +173,10 @@ No config files — everything is set via environment variables (all have defaul
 | `FRONTEND_DIST` | `frontend/dist` |前端静态产物目录<br>Frontend static build directory|
 | `FFMPEG_BIN` / `FFPROBE_BIN` |npm 内置二进制<br>bundled npm binaries|自定义 ffmpeg/ffprobe 可执行文件路径<br>Custom ffmpeg/ffprobe executable paths|
 | `PUBLIC_BASE_URL` | — |Seedance 引用本地参考资源时所需的公网地址（服务器部署用）<br>Public URL Seedance needs to reference local assets (server deployments)|
+| `CANVAS_SERVER_PORT` | `16812` |莲花画布服务本机端口（仅 127.0.0.1）<br>Local canvas-server port (127.0.0.1 only)|
+| `CANVAS_WEB_DIST` | `canvas-web/dist` |画布前端静态产物目录<br>Canvas web static build directory|
+| `CANVAS_WEB_DEV_URL` | — |开发态把 `/canvas` 反代到画布 Vite（如 `http://127.0.0.1:8022`）<br>Dev proxy target for `/canvas` (e.g. canvas Vite)|
+| `CANVAS_SERVER_DISABLED` | — |设为 `1` 时不拉起 canvas-server<br>Set `1` to skip spawning canvas-server|
 
 > **说明**：AI 服务的 API Key、Base URL 和模型参数全部在 Web 界面的「设置」页配置并入库，不在配置文件/环境变量中维护。<br>
 > **Note**: AI service API keys, base URLs, and model parameters are all configured in the web UI "Settings" page and stored in the database — never in config files or environment variables.
@@ -189,6 +193,9 @@ cd backend && npm install
 
 # 安装前端依赖 / Install frontend dependencies
 cd ../frontend && npm install
+
+# 安装画布前端依赖（莲花画布） / Install canvas-web deps
+cd ../canvas-web && npm install
 ```
 
 ### 🎯 启动项目 / Running
@@ -199,11 +206,11 @@ cd ../frontend && npm install
 Frontend and backend run separately with hot reload:
 
 ```bash
-# 终端1：启动后端 / Terminal 1: backend
+# 终端1：启动后端（自动 fork 本机 canvas-server，浏览器不直连） / Terminal 1: backend
 cd backend
 npm run dev
 
-# 终端2：启动前端 / Terminal 2: frontend
+# 终端2：启动前端（同一 3013 端口嵌入画布 /canvas） / Terminal 2: frontend
 cd frontend
 npm run dev
 ```
@@ -214,8 +221,11 @@ npm run dev
 - 后端 API: `http://localhost:5679/api/v1`<br>
   Backend API: `http://localhost:5679/api/v1`
 
-- 前端自动代理 `/api` 和 `/static` 到后端<br>
-  The frontend automatically proxies `/api` and `/static` to the backend
+- 画布: `http://localhost:3013/canvas/`（嵌入 Nuxt 开发服务，无额外端口）<br>
+  Canvas: `http://localhost:3013/canvas/` (embedded in Nuxt, no extra port)
+
+- 前端代理：`/api`、`/static`、`/canvas-api`、网关路径 → 后端<br>
+  Proxies `/api`, `/static`, `/canvas-api`, gateway paths → backend
 
 #### 方式二：单服务模式 / Option 2: Single-service mode
 

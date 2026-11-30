@@ -7,7 +7,10 @@
     "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd frontend && npm run dev",
     "dev:desktop": "cd desktop && npm run dev",
+    "dev:canvas-web": "cd canvas-web && npm run dev",
+    "dev:canvas-server": "cd canvas-server && npm run dev",
     "build:frontend": "cd frontend && npm run generate",
+    "build:canvas-web": "cd canvas-web && npm run build",
     "dist": "cd desktop && npm run dist"
   }
 }

@@ -60,6 +60,7 @@
             :label="t('episode.topbar.resolution')"
             :options="resolutionOptions"
             hide-default
+            :group-by-brand="false"
           />
         </div>
         <div class="studio-actions">

@@ -247,11 +247,17 @@
       "text": "テキスト",
       "image": "画像",
       "video": "動画"
+    },
+    "modelPicker": {
+      "search": "モデルまたはベンダーを検索…",
+      "noMatch": "一致するモデルがありません",
+      "other": "その他"
     }
   },
   "layout": {
     "nav": {
       "projects": "プロジェクト",
+      "canvas": "無限キャンバス",
       "settings": "設定",
       "admin": "管理"
     },
@@ -526,7 +532,12 @@
         "t2i": {
           "label": "テキスト→画像",
           "desc": "参照なし生成（既定 Qwen-Image-2512）。",
-          "hint": "workspace/comfyui/t2i.json。モデル名 qwen-image-2512。参照画像がないとき自動使用。"
+          "hint": "workspace/comfyui/t2i.json。モデル名 qwen-image-2512。参照なし・MiniMax 未選択時に使用。"
+        },
+        "t2i_minimax": {
+          "label": "テキスト→画像 MiniMax H3",
+          "desc": "MiniMax H3 Image ローカル文生図。MiniMaxH3ImageConditioning + ResolutionSelector + PrimitiveString(user_prompt) が必要。",
+          "hint": "workspace/comfyui/t2i-minimax.json。モデル名 minimax-h3-image。参照なし時に自動使用。公式の拡写付き API JSON も可。"
         },
         "i2i": {
           "label": "画像編集",

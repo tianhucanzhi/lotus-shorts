@@ -247,11 +247,17 @@
       "text": "텍스트",
       "image": "이미지",
       "video": "영상"
+    },
+    "modelPicker": {
+      "search": "모델 또는 벤더 검색…",
+      "noMatch": "일치하는 모델 없음",
+      "other": "기타"
     }
   },
   "layout": {
     "nav": {
       "projects": "프로젝트",
+      "canvas": "무한 캔버스",
       "settings": "설정",
       "admin": "관리"
     },

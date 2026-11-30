@@ -92,3 +92,41 @@ export function clampForSdxl(width: number, height: number): { width: number; he
     height: align16(height * scale),
   }
 }
+
+/** Comfy ResolutionSelector 合法枚举（与 MiniMax H3 节点一致） */
+export const COMFY_ASPECT_MAP: Record<string, string> = {
+  '1:1': '1:1 (Square)',
+  '16:9': '16:9 (Widescreen)',
+  '9:16': '9:16 (Portrait Widescreen)',
+  '4:3': '4:3 (Standard)',
+  '3:4': '3:4 (Portrait Standard)',
+  '3:2': '3:2 (Photo)',
+  '2:3': '2:3 (Portrait Photo)',
+  '21:9': '21:9 (Ultrawide)',
+}
+
+/** 从像素或比例字符串映射到 ResolutionSelector 的 aspect_ratio 枚举 */
+export function sizeToComfyAspect(size?: string | null): string | null {
+  const raw = String(size || '').trim()
+  if (!raw) return null
+  if (COMFY_ASPECT_MAP[raw]) return COMFY_ASPECT_MAP[raw]
+
+  const pixel = raw.match(PIXEL_RE)
+  if (!pixel) return null
+  const width = Number(pixel[1])
+  const height = Number(pixel[2])
+  if (!width || !height) return null
+  const target = width / height
+  let bestKey = '1:1'
+  let bestDist = Infinity
+  for (const key of Object.keys(COMFY_ASPECT_MAP)) {
+    const [a, b] = key.split(':').map(Number)
+    if (!a || !b) continue
+    const dist = Math.abs(a / b - target)
+    if (dist < bestDist) {
+      bestDist = dist
+      bestKey = key
+    }
+  }
+  return COMFY_ASPECT_MAP[bestKey] || null
+}

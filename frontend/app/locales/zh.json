@@ -282,11 +282,17 @@
       "text": "文本",
       "image": "图片",
       "video": "视频"
+    },
+    "modelPicker": {
+      "search": "搜索模型或厂商…",
+      "noMatch": "无匹配模型",
+      "other": "其他"
     }
   },
   "layout": {
     "nav": {
       "projects": "项目",
+      "canvas": "无限画布",
       "settings": "设置",
       "admin": "管理"
     },
@@ -571,7 +577,12 @@
         "t2i": {
           "label": "文生图",
           "desc": "用于角色 / 场景 / 道具等无参考图的生图（默认 Qwen-Image-2512）。",
-          "hint": "保存至 workspace/comfyui/t2i.json。图片配置模型可写 qwen-image-2512；无参考图时自动走此工作流。"
+          "hint": "保存至 workspace/comfyui/t2i.json。图片配置模型可写 qwen-image-2512；无参考图且未选 MiniMax 时走此工作流。"
+        },
+        "t2i_minimax": {
+          "label": "文生图 MiniMax H3",
+          "desc": "MiniMax H3 Image 本地文生图。需含 MiniMaxH3ImageConditioning + ResolutionSelector + PrimitiveString(user_prompt)。",
+          "hint": "保存至 workspace/comfyui/t2i-minimax.json。图片配置模型写 minimax-h3-image；无参考图时自动走此工作流。也可粘贴官方带扩写节点的完整 API JSON。"
         },
         "i2i": {
           "label": "图片编辑",

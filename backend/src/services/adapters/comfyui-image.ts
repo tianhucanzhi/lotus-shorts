@@ -1,6 +1,7 @@
 /**
  * ComfyUI 本地图片 Adapter
- * - 无参考图 → 文生图 t2i.json（Qwen-Image-2512 等）
+ * - 无参考图 + qwen-image-2512 → 文生图 t2i.json
+ * - 无参考图 + minimax-h3-image → 文生图 t2i-minimax.json（MiniMax H3 Image）
  * - 有参考图 → 图片编辑 i2i.json（Qwen-Image-Edit-2509 等，造型变体）
  * 直连 ComfyUI Desktop（默认 :8188）：上传图 → POST /prompt → 轮询 /history → /view
  */
@@ -14,11 +15,19 @@ import type {
   ImagePollResponse,
 } from './types'
 import { joinProviderUrl } from './url'
-import { clampForSdxl, qualityToSteps, resolveSize } from './comfyui/size.js'
+import { clampForSdxl, qualityToSteps, resolveSize, sizeToComfyAspect } from './comfyui/size.js'
 import { resolveT2INodes, type ComfyNodeMap, type Workflow } from './comfyui/resolve-nodes.js'
 import { resolveI2INodes, type ComfyI2INodeMap } from './comfyui/resolve-i2i-nodes.js'
+import {
+  resolveT2IMinimaxNodes,
+  type ComfyT2IMinimaxNodeMap,
+} from './comfyui/resolve-t2i-minimax-nodes.js'
 import { loadComfyWorkflow } from './comfyui/workflow-files.js'
 import { uploadImageToComfy } from './comfyui/upload.js'
+
+function isMinimaxH3ImageModel(model?: string | null) {
+  return /minimax|h3[-_]?image/i.test(String(model || ''))
+}
 
 function normalizeBase(baseUrl: string) {
   return String(baseUrl || '').replace(/\/+$/, '')
@@ -110,6 +119,42 @@ function applyI2IParams(
   return wf
 }
 
+function applyT2IMinimaxParams(
+  template: Workflow,
+  nodes: ComfyT2IMinimaxNodeMap,
+  params: {
+    prompt: string
+    size?: string | null
+    seed?: number
+  },
+): Workflow {
+  const wf = structuredClone(template)
+  const promptNode = wf[nodes.prompt]
+  if (!promptNode?.inputs || promptNode.inputs.value === undefined) {
+    throw new Error(`节点 ${nodes.prompt} 无法写入提示词`)
+  }
+  promptNode.inputs.value = params.prompt
+
+  // 官方扩写工作流：强制走 user_prompt，避免依赖本地 TextGenerate 大模型
+  if (nodes.expandSwitch && wf[nodes.expandSwitch]?.inputs?.switch !== undefined) {
+    wf[nodes.expandSwitch].inputs.switch = false
+  }
+
+  const aspect = sizeToComfyAspect(params.size || '1:1')
+  if (aspect && nodes.resolution && wf[nodes.resolution]?.inputs?.aspect_ratio !== undefined) {
+    wf[nodes.resolution].inputs.aspect_ratio = aspect
+  }
+
+  const sampler = wf[nodes.sampler]
+  if (sampler?.inputs?.seed !== undefined) {
+    sampler.inputs.seed =
+      params.seed != null && params.seed >= 0
+        ? params.seed
+        : Math.floor(Math.random() * Number.MAX_SAFE_INTEGER)
+  }
+  return wf
+}
+
 function firstHistoryItem(result: any): { promptId: string; item: any } | null {
   if (!result || typeof result !== 'object') return null
   const entries = Object.entries(result)
@@ -160,6 +205,7 @@ export class ComfyUIImageAdapter implements ImageProviderAdapter {
     const prompt = String(record.prompt || '').trim()
     if (!prompt) throw new Error('ComfyUI 图片生成需要提示词')
 
+    const model = record.model || config.model || ''
     let workflow: Workflow
     if (refs.length) {
       // 造型变体 / 图生图：走图片编辑工作流
@@ -169,6 +215,13 @@ export class ComfyUIImageAdapter implements ImageProviderAdapter {
       workflow = applyI2IParams(template, nodes, {
         prompt,
         imageName,
+      })
+    } else if (isMinimaxH3ImageModel(model)) {
+      const template = loadComfyWorkflow('t2i_minimax')
+      const nodes = resolveT2IMinimaxNodes(template)
+      workflow = applyT2IMinimaxParams(template, nodes, {
+        prompt,
+        size: record.size,
       })
     } else {
       const template = loadComfyWorkflow('t2i')

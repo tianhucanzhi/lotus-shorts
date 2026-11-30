@@ -21,6 +21,8 @@ function isPublicPath(path: string): boolean {
   if (PUBLIC_PATHS.has(path)) return true
   // 静态资源不走鉴权
   if (path.startsWith('/static/')) return true
+  // 画布落盘文件供 <img>/<video> 直链访问（文件名含随机段；上传仍需登录）
+  if (path.startsWith('/canvas-api/files/')) return true
   return false
 }
 
@@ -31,7 +33,12 @@ export const authContext: MiddlewareHandler<{ Variables: AuthVariables }> = asyn
   let role: string | null = null
 
   const header = c.req.header('Authorization') || ''
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
+  let token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
+  // EventSource 无法自定义 Header：画布 Agent SSE 用 query access_token 兜底
+  if (!token) {
+    const q = c.req.query('access_token') || c.req.query('token') || ''
+    if (q) token = String(q).trim()
+  }
   if (token) {
     const payload = await verifyToken(token)
     if (payload?.sub) {

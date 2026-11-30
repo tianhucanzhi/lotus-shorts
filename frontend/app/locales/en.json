@@ -272,11 +272,17 @@
       "text": "Text",
       "image": "Image",
       "video": "Video"
+    },
+    "modelPicker": {
+      "search": "Search models or vendors…",
+      "noMatch": "No matching models",
+      "other": "Other"
     }
   },
   "layout": {
     "nav": {
       "projects": "Projects",
+      "canvas": "Infinite Canvas",
       "settings": "Settings",
       "admin": "Admin"
     },
@@ -561,7 +567,12 @@
         "t2i": {
           "label": "Text to Image",
           "desc": "No-reference image gen (default Qwen-Image-2512).",
-          "hint": "Saved to workspace/comfyui/t2i.json. Add model name qwen-image-2512; used when there is no reference image."
+          "hint": "Saved to workspace/comfyui/t2i.json. Add model name qwen-image-2512; used when there is no reference image and MiniMax is not selected."
+        },
+        "t2i_minimax": {
+          "label": "Text to Image MiniMax H3",
+          "desc": "Local MiniMax H3 Image T2I. Needs MiniMaxH3ImageConditioning + ResolutionSelector + PrimitiveString(user_prompt).",
+          "hint": "Saved to workspace/comfyui/t2i-minimax.json. Add model name minimax-h3-image; used when there is no reference image. Official API JSON with caption-expansion nodes is also supported."
         },
         "i2i": {
           "label": "Image Edit",

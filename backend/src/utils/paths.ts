@@ -15,6 +15,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // src/utils → 上三级为仓库根
 const repoRoot = path.resolve(__dirname, '../../..')
 
+/** 仓库根（含 backend/ canvas-web/ canvas-server/） */
+export const PROJECT_ROOT = repoRoot
+
 export const DATA_ROOT = process.env.LOTUS_DATA_DIR
   || (process.env.STORAGE_PATH
     ? path.dirname(path.resolve(process.env.STORAGE_PATH))

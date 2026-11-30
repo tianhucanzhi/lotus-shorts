@@ -1,6 +1,7 @@
 /**
  * ComfyUI 工作流管理 — 按 kind 读写 workspace/comfyui/<kind>.json
- * - t2i：文生图
+ * - t2i：文生图（Qwen）
+ * - t2i_minimax：文生图（MiniMax H3 Image）
  * - i2i：图片编辑 / 图生图（造型变体）
  * - i2v：参考生视频
  */
@@ -16,7 +17,12 @@ import {
 } from '../services/adapters/comfyui/resolve-nodes.js'
 import { resolveI2INodes, toI2IDisplayNodes } from '../services/adapters/comfyui/resolve-i2i-nodes.js'
 import { resolveI2VNodes, toDisplayNodes } from '../services/adapters/comfyui/resolve-i2v-nodes.js'
+import {
+  resolveT2IMinimaxNodes,
+  toT2IMinimaxDisplayNodes,
+} from '../services/adapters/comfyui/resolve-t2i-minimax-nodes.js'
 import bundledT2I from '../services/adapters/comfyui/t2i.json'
+import bundledT2IMinimax from '../services/adapters/comfyui/t2i-minimax.json'
 import bundledI2I from '../services/adapters/comfyui/i2i.json'
 import bundledI2V from '../services/adapters/comfyui/i2v.json'
 import bundledI2VCloud from '../services/adapters/comfyui/i2v-cloud.json'
@@ -24,17 +30,18 @@ import bundledI2VCloud from '../services/adapters/comfyui/i2v-cloud.json'
 const app = new Hono()
 const fsm = () => skillsManagerWorkspace.filesystem!
 
-export const COMFYUI_KINDS = ['t2i', 'i2i', 'i2v', 'i2v_cloud'] as const
+export const COMFYUI_KINDS = ['t2i', 't2i_minimax', 'i2i', 'i2v', 'i2v_cloud'] as const
 export type ComfyuiKind = (typeof COMFYUI_KINDS)[number]
 
 const KIND_META: Record<ComfyuiKind, { label: string; file: string; validateNodes: boolean; hasBundled: boolean }> = {
   t2i: { label: '文生图', file: 'comfyui/t2i.json', validateNodes: true, hasBundled: true },
+  t2i_minimax: { label: '文生图 MiniMax H3', file: 'comfyui/t2i-minimax.json', validateNodes: true, hasBundled: true },
   i2i: { label: '图片编辑', file: 'comfyui/i2i.json', validateNodes: true, hasBundled: true },
   i2v: { label: '参考生视频', file: 'comfyui/i2v.json', validateNodes: true, hasBundled: true },
   i2v_cloud: { label: '云端参考生视频', file: 'comfyui/i2v-cloud.json', validateNodes: true, hasBundled: true },
 }
 
-const KIND_HINT = 't2i / i2i / i2v / i2v_cloud'
+const KIND_HINT = 't2i / t2i_minimax / i2i / i2v / i2v_cloud'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 function normalizeKind(raw?: string | null): ComfyuiKind | null {
@@ -51,6 +58,7 @@ function workspaceAbsoluteHint(kind: ComfyuiKind) {
 
 function bundledRaw(kind: ComfyuiKind): string | null {
   if (kind === 't2i') return `${JSON.stringify(bundledT2I, null, 2)}\n`
+  if (kind === 't2i_minimax') return `${JSON.stringify(bundledT2IMinimax, null, 2)}\n`
   if (kind === 'i2i') return `${JSON.stringify(bundledI2I, null, 2)}\n`
   if (kind === 'i2v') return `${JSON.stringify(bundledI2V, null, 2)}\n`
   if (kind === 'i2v_cloud') return `${JSON.stringify(bundledI2VCloud, null, 2)}\n`
@@ -68,6 +76,9 @@ function tryResolve(kind: ComfyuiKind, raw: string) {
   const wf = normalizeWorkflow(parsed)
   if (kind === 't2i') {
     return { workflow: wf, nodes: resolveT2INodes(wf) as unknown as Record<string, string> }
+  }
+  if (kind === 't2i_minimax') {
+    return { workflow: wf, nodes: toT2IMinimaxDisplayNodes(resolveT2IMinimaxNodes(wf)) }
   }
   if (kind === 'i2i') {
     return { workflow: wf, nodes: toI2IDisplayNodes(resolveI2INodes(wf)) }
