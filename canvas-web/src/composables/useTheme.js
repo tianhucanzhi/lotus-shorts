@@ -1,14 +1,39 @@
 import { computed, ref, watch } from "vue";
 import { darkTheme } from "naive-ui";
 
-const STORAGE_KEY = "chatfire-theme";
+/** 与莲花主站 `frontend/app/composables/useTheme.ts` 共用，保证主题一致 */
+const LOTUS_THEME_KEY = "lotus:theme";
+/** 旧画布键，仅作迁移回退 */
+const LEGACY_THEME_KEY = "chatfire-theme";
+
+const THEME_MODES = ["light", "dark", "system"];
+
+function readLotusMode() {
+  try {
+    const v = localStorage.getItem(LOTUS_THEME_KEY);
+    if (v && THEME_MODES.includes(v)) return v;
+    const legacy = localStorage.getItem(LEGACY_THEME_KEY);
+    if (legacy === "light" || legacy === "dark") return legacy;
+  } catch { /* ignore */ }
+  return "system";
+}
+
+function systemPrefersDark() {
+  try {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch {
+    return false;
+  }
+}
+
+function resolveIsDark(mode = readLotusMode()) {
+  if (mode === "dark") return true;
+  if (mode === "light") return false;
+  return systemPrefersDark();
+}
 
 function getInitialDark() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved === "dark") return true;
-  if (saved === "light") return false;
-  // 默认暗色（不再跟随系统；用户显式切换后按 localStorage）
-  return true;
+  return resolveIsDark();
 }
 
 // 共享的响应式主题状态（模块级单例，所有 useTheme() 调用共享）
@@ -16,9 +41,26 @@ const isDark = ref(getInitialDark());
 
 function applyDarkClass(dark) {
   document.documentElement.classList.toggle("dark", dark);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
 
 watch(isDark, applyDarkClass, { immediate: true });
+
+if (typeof window !== "undefined") {
+  try {
+    const mql = window.matchMedia("(prefers-color-scheme: dark)");
+    mql.addEventListener("change", () => {
+      if (readLotusMode() === "system") {
+        isDark.value = mql.matches;
+      }
+    });
+  } catch { /* ignore */ }
+
+  window.addEventListener("storage", (event) => {
+    if (event.key !== LOTUS_THEME_KEY && event.key !== LEGACY_THEME_KEY) return;
+    isDark.value = resolveIsDark();
+  });
+}
 
 export function useTheme() {
   const theme = computed(() => {
@@ -45,8 +87,6 @@ export function useTheme() {
             warningColor: "#fbbf24",
             errorColor: "#f87171",
             infoColor: "#60a5fa",
-            // 浮层/表面/文本对齐 slate 蓝灰暗色令牌（variables.scss html.dark，
-            // 与 gateway/drama 同源）
             bodyColor: "#0b0f16",
             cardColor: "#131a24",
             modalColor: "#131a24",
@@ -123,7 +163,11 @@ export function useTheme() {
 
   const toggleTheme = () => {
     isDark.value = !isDark.value;
-    localStorage.setItem(STORAGE_KEY, isDark.value ? "dark" : "light");
+    const next = isDark.value ? "dark" : "light";
+    try {
+      localStorage.setItem(LOTUS_THEME_KEY, next);
+      localStorage.setItem(LEGACY_THEME_KEY, next);
+    } catch { /* ignore */ }
     applyDarkClass(isDark.value);
   };
 
