@@ -35,6 +35,8 @@ data/*.bak*
 data/static/
 data/storage/
 data/sample-packs/
+# 画布运行时库与本地上传（示例底板在 backend/assets/canvas-samples/）
+data/canvas/
 
 # Config
 configs/config.yaml
