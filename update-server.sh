@@ -6,23 +6,32 @@
 # 默认按 git 变更按需执行：
 #   - package.json / package-lock.json 有变，或 node_modules 不存在 → npm ci
 #   - frontend/ 有变 → generate + 复制 dist
-#   - 后端/前端相关有变 → restart
+#   - canvas-web/ 有变 → npm ci（按需）+ build → canvas-web/dist（后端托管 /canvas）
+#   - backend/ / frontend/ / canvas-web/ / canvas-server/ 有变 → restart
 #
 # 环境变量（可选）：
 #   ROOT=/llm/lotus-shorts
 #   SERVICE=lotus-shorts
-#   FORCE_DEPS=1             # 强制前后端都 npm ci
+#   FORCE_DEPS=1             # 强制 backend/frontend/canvas-web 都 npm ci
 #   FORCE_FRONTEND=1         # 强制前端重新 generate
-#   SKIP_FRONTEND=1          # 完全跳过前端
-#   SKIP_DEPS=1              # 跳过前后端 npm ci（机器内存紧张时用）
+#   FORCE_CANVAS=1           # 强制画布前端重新 build
+#   SKIP_FRONTEND=1          # 完全跳过 Nuxt 前端
+#   SKIP_CANVAS=1            # 完全跳过 canvas-web 构建
+#   SKIP_DEPS=1              # 跳过 npm ci（机器内存紧张时用）
 #   SKIP_RESTART=1           # 不重启服务
+#
+# 画布示例「案例-持械入宋」底板在仓库内：
+#   backend/assets/canvas-samples/chi-xie-rusong/{manifest,graph}.json
+# git pull 即带上；SaaS 注册/登录时按用户复制，无需同步 data/canvas/*.db。
 set -euo pipefail
 
 ROOT="${ROOT:-/llm/lotus-shorts}"
 SERVICE="${SERVICE:-lotus-shorts}"
 FORCE_DEPS="${FORCE_DEPS:-0}"
 FORCE_FRONTEND="${FORCE_FRONTEND:-0}"
+FORCE_CANVAS="${FORCE_CANVAS:-0}"
 SKIP_FRONTEND="${SKIP_FRONTEND:-0}"
+SKIP_CANVAS="${SKIP_CANVAS:-0}"
 SKIP_DEPS="${SKIP_DEPS:-0}"
 SKIP_RESTART="${SKIP_RESTART:-0}"
 
@@ -38,7 +47,7 @@ changed() {
   git diff --name-only "$OLD_HEAD" "$NEW_HEAD" -- "$@" | grep -q .
 }
 
-echo "==> [1/4] git pull"
+echo "==> [1/5] git pull"
 OLD_HEAD="$(git rev-parse HEAD)"
 # 国内机房直连 github 常会挂死；强制超时并关闭交互凭据提示
 export GIT_TERMINAL_PROMPT=0
@@ -63,6 +72,8 @@ fi
 need_backend_deps=0
 need_frontend_deps=0
 need_frontend_build=0
+need_canvas_deps=0
+need_canvas_build=0
 need_restart=0
 
 if [[ "$SKIP_DEPS" != "1" ]]; then
@@ -86,25 +97,41 @@ if [[ "$SKIP_FRONTEND" != "1" ]]; then
   fi
 fi
 
-if changed backend/ frontend/ update-server.sh; then
+if [[ "$SKIP_CANVAS" != "1" ]]; then
+  if [[ "$SKIP_DEPS" != "1" ]]; then
+    if [[ "$FORCE_DEPS" == "1" ]] \
+      || [[ ! -d canvas-web/node_modules ]] \
+      || changed canvas-web/package.json canvas-web/package-lock.json; then
+      need_canvas_deps=1
+    fi
+  fi
+  if [[ "$FORCE_CANVAS" == "1" ]] \
+    || [[ ! -f canvas-web/dist/index.html ]] \
+    || changed canvas-web/; then
+    need_canvas_build=1
+  fi
+fi
+
+if changed backend/ frontend/ canvas-web/ canvas-server/ update-server.sh \
+  || changed backend/assets/canvas-samples/; then
   need_restart=1
 fi
-# 依赖重装后也重启，确保加载新模块
-if [[ "$need_backend_deps" == "1" || "$need_frontend_build" == "1" ]]; then
+# 依赖重装 / 前端或画布产物更新后也重启，确保加载新模块与静态资源
+if [[ "$need_backend_deps" == "1" || "$need_frontend_build" == "1" || "$need_canvas_build" == "1" ]]; then
   need_restart=1
 fi
 
 if [[ "$need_backend_deps" == "1" ]]; then
-  echo "==> [2/4] backend npm ci"
+  echo "==> [2/5] backend npm ci"
   (cd backend && "${NPM_CI[@]}")
 else
-  echo "==> [2/4] skip backend npm ci（依赖无变化或 SKIP_DEPS=1）"
+  echo "==> [2/5] skip backend npm ci（依赖无变化或 SKIP_DEPS=1）"
 fi
 
 if [[ "$SKIP_FRONTEND" == "1" ]]; then
-  echo "==> [3/4] skip frontend"
+  echo "==> [3/5] skip frontend"
 elif [[ "$need_frontend_build" == "1" || "$need_frontend_deps" == "1" ]]; then
-  echo "==> [3/4] frontend"
+  echo "==> [3/5] frontend"
   (
     cd frontend
     if [[ "$need_frontend_deps" == "1" ]]; then
@@ -123,15 +150,44 @@ elif [[ "$need_frontend_build" == "1" || "$need_frontend_deps" == "1" ]]; then
     fi
   )
 else
-  echo "==> [3/4] skip frontend（无相关变更）"
+  echo "==> [3/5] skip frontend（无相关变更）"
+fi
+
+if [[ "$SKIP_CANVAS" == "1" ]]; then
+  echo "==> [4/5] skip canvas-web"
+elif [[ "$need_canvas_build" == "1" || "$need_canvas_deps" == "1" ]]; then
+  echo "==> [4/5] canvas-web"
+  (
+    cd canvas-web
+    if [[ "$need_canvas_deps" == "1" ]]; then
+      echo "    npm ci"
+      "${NPM_CI[@]}"
+    else
+      echo "    skip npm ci（依赖无变化）"
+    fi
+    if [[ "$need_canvas_build" == "1" ]]; then
+      echo "    build → dist/（后端托管 /canvas）"
+      npm run build
+    else
+      echo "    skip build（画布源码无变化）"
+    fi
+  )
+  # 确认示例底板随仓库到位（只读；不拷贝 data/canvas）
+  if [[ -f backend/assets/canvas-samples/chi-xie-rusong/graph.json ]]; then
+    echo "    sample pack ok: backend/assets/canvas-samples/chi-xie-rusong/"
+  else
+    echo "    WARN: 缺少画布示例底板 graph.json，新用户将拿不到「案例-持械入宋」"
+  fi
+else
+  echo "==> [4/5] skip canvas-web（无相关变更）"
 fi
 
 if [[ "$SKIP_RESTART" == "1" ]]; then
-  echo "==> [4/4] skip restart"
+  echo "==> [5/5] skip restart"
 elif [[ "$need_restart" != "1" ]]; then
-  echo "==> [4/4] skip restart（无服务相关变更）"
+  echo "==> [5/5] skip restart（无服务相关变更）"
 elif systemctl cat "$SERVICE" >/dev/null 2>&1; then
-  echo "==> [4/4] restart ${SERVICE}"
+  echo "==> [5/5] restart ${SERVICE}"
   sudo systemctl restart "$SERVICE"
   sleep 1
   sudo systemctl --no-pager --full status "$SERVICE" || true
