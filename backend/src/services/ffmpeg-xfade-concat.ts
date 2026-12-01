@@ -191,14 +191,27 @@ function buildCrossSceneXfadeFilter(
   return { filterComplex: filterParts.join(';'), lavfiCount, xfadeCount }
 }
 
+function parseTimemarkSeconds(timemark: string | undefined): number {
+  const raw = String(timemark || '').trim()
+  if (!raw) return 0
+  const parts = raw.split(':').map((p) => Number(p) || 0)
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
+  if (parts.length === 2) return parts[0] * 60 + parts[1]
+  return Number(raw) || 0
+}
+
 /**
  * 将多段本地视频拼到 outputPath。
  * sceneKeys 与 absVideos 对齐；缺省或全空则整段硬切（仍统一分辨率）。
+ * onProgress：编码进度 0–100（基于预估成片时长）。
  */
 export async function concatVideosWithCrossSceneXfade(
   absVideos: string[],
   outputPath: string,
-  options: { sceneKeys?: SceneKey[] } = {},
+  options: {
+    sceneKeys?: SceneKey[]
+    onProgress?: (percent: number) => void
+  } = {},
 ): Promise<{ xfadeCount: number; fadeDurations: number[] }> {
   const n = absVideos.length
   if (n < 1) throw new Error('没有可拼接的视频')
@@ -209,12 +222,18 @@ export async function concatVideosWithCrossSceneXfade(
   const fadeDurations = n > 1 ? resolveFadeDurations(sceneKeys, durations) : []
   const xfadeJunctions = fadeDurations.filter(d => d > 0).length
   const target = resolveTargetSize(mediaMeta)
+  const expectedOutSec = Math.max(
+    0.1,
+    durations.reduce((s, d) => s + d, 0) - fadeDurations.reduce((s, d) => s + d, 0),
+  )
 
   const built = xfadeJunctions === 0
     ? buildHardConcatFilter(n, mediaMeta, target)
     : buildCrossSceneXfadeFilter(n, mediaMeta, durations, fadeDurations, target)
 
   const { filterComplex, xfadeCount } = built
+  const onProgress = options.onProgress
+  let lastReported = -1
 
   await new Promise<void>((resolve, reject) => {
     let cmd = ffmpeg()
@@ -240,10 +259,24 @@ export async function concatVideosWithCrossSceneXfade(
         '-movflags', '+faststart',
       ])
       .output(outputPath)
+      .on('progress', (p) => {
+        if (!onProgress) return
+        const fromPercent = Number(p?.percent)
+        const fromTime = (parseTimemarkSeconds(p?.timemark) / expectedOutSec) * 100
+        const raw = Number.isFinite(fromPercent) && fromPercent > 0 ? fromPercent : fromTime
+        const pct = Math.max(0, Math.min(99, Math.round(raw)))
+        if (pct < lastReported + 1 && pct < 99) return
+        lastReported = pct
+        try { onProgress(pct) } catch { /* ignore */ }
+      })
       .on('end', () => resolve())
       .on('error', (err) => reject(err))
       .run()
   })
+
+  if (onProgress) {
+    try { onProgress(100) } catch { /* ignore */ }
+  }
 
   return { xfadeCount, fadeDurations: fadeDurations.filter(d => d > 0) }
 }

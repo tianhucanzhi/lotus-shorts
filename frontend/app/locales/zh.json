@@ -1290,6 +1290,7 @@
       "mergeSelected": "拼接所选 ({n})",
       "selectFirst": "请先勾选至少一个已生成视频的镜头",
       "merging": "拼接中…",
+      "mergingProgress": "拼接中 {n}%",
       "mergingToast": "拼接中...",
       "mergeDone": "拼接完成",
       "mergeFailed": "拼接失败",

@@ -1235,6 +1235,7 @@
       "mergeSelected": "선택분 병합 ({n})",
       "selectFirst": "영상이 생성된 샷을 1개 이상 선택하세요",
       "merging": "병합 중…",
+      "mergingProgress": "병합 중 {n}%",
       "mergingToast": "병합 중...",
       "mergeDone": "병합이 완료되었습니다",
       "mergeFailed": "병합에 실패했습니다",

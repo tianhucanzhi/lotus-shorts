@@ -272,6 +272,7 @@ export const sqliteSchemaStatements = [
     scenes TEXT,
     merged_url TEXT,
     duration INTEGER,
+    progress INTEGER DEFAULT 0,
     task_id TEXT,
     error_msg TEXT,
     created_at TEXT NOT NULL,
@@ -489,6 +490,7 @@ export function initSqliteSchema(sqlite: Database.Database) {
   ensureColumn(sqlite, 'scenes', 'reference_images', 'TEXT')
   ensureColumn(sqlite, 'props', 'reference_images', 'TEXT')
   ensureColumn(sqlite, 'users', 'admin_menus', 'TEXT')
+  ensureColumn(sqlite, 'video_merges', 'progress', 'INTEGER DEFAULT 0')
   sqlite.exec('CREATE INDEX IF NOT EXISTS idx_dramas_user_id ON dramas(user_id)')
   sqlite.exec('CREATE INDEX IF NOT EXISTS idx_ai_service_configs_user_id ON ai_service_configs(user_id)')
   sqlite.exec('CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)')

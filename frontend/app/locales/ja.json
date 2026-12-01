@@ -1240,6 +1240,7 @@
       "mergeSelected": "選択分を結合 ({n})",
       "selectFirst": "動画が生成されたショットを 1 つ以上選択してください",
       "merging": "結合中…",
+      "mergingProgress": "結合中 {n}%",
       "mergingToast": "結合中...",
       "mergeDone": "結合が完了しました",
       "mergeFailed": "結合に失敗しました",

@@ -80,6 +80,7 @@ export async function mergeEpisodeVideos(episodeId: number, dramaId: number, sto
     provider: 'ffmpeg',
     model: 'ffmpeg-xfade-cross-scene-h264-aac',
     status: 'processing',
+    progress: 0,
     scenes: JSON.stringify(mergeClips.map(c => c.url)),
     createdAt: ts,
   })
@@ -90,11 +91,18 @@ export async function mergeEpisodeVideos(episodeId: number, dramaId: number, sto
     logTaskError('MergeTask', 'episode-merge', { mergeId, episodeId, error: err.message })
     console.error(`[Merge] Failed:`, err)
     await db.update(schema.videoMerges)
-      .set({ status: 'failed', errorMsg: err.message })
+      .set({ status: 'failed', errorMsg: err.message, progress: 0 })
       .where(eq(schema.videoMerges.id, mergeId))
   })
 
   return mergeId
+}
+
+async function writeMergeProgress(mergeId: number, percent: number) {
+  const progress = Math.max(0, Math.min(100, Math.round(percent)))
+  await db.update(schema.videoMerges)
+    .set({ progress })
+    .where(eq(schema.videoMerges.id, mergeId))
 }
 
 async function doMerge(mergeId: number, episodeId: number, clips: MergeClipInput[]) {
@@ -105,16 +113,37 @@ async function doMerge(mergeId: number, episodeId: number, clips: MergeClipInput
   const outputFilename = `${uuid()}.mp4`
   const outputPath = path.join(outputDir, outputFilename)
 
+  let lastSaved = -1
+  let lastSavedAt = 0
+  const onProgress = (percent: number) => {
+    // 编码阶段最多报到 95，留出海报帧时间
+    const mapped = Math.min(95, Math.round(percent * 0.95))
+    const tsMs = Date.now()
+    if (mapped < lastSaved + 2 && tsMs - lastSavedAt < 700 && mapped < 95) return
+    lastSaved = mapped
+    lastSavedAt = tsMs
+    void writeMergeProgress(mergeId, mapped).catch(() => {})
+  }
+
   const { xfadeCount, fadeDurations } = await concatVideosWithCrossSceneXfade(absVideos, outputPath, {
     sceneKeys: clips.map(c => c.sceneId),
+    onProgress,
   })
+
+  await writeMergeProgress(mergeId, 96).catch(() => {})
 
   const duration = await getMergedDuration(outputPath)
   const mergedRelative = `static/merged/${outputFilename}`
   await extractVideoPoster(mergedRelative)
 
   await db.update(schema.videoMerges)
-    .set({ status: 'completed', mergedUrl: mergedRelative, duration, completedAt: now() })
+    .set({
+      status: 'completed',
+      mergedUrl: mergedRelative,
+      duration,
+      progress: 100,
+      completedAt: now(),
+    })
     .where(eq(schema.videoMerges.id, mergeId))
 
   await db.update(schema.episodes)

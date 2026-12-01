@@ -1071,7 +1071,15 @@
                       tabindex="-1"
                     />
                     <div v-else :class="['merge-card-pending', m.status === 'failed' && 'is-failed']" :title="m.status === 'failed' ? m.error_msg : null">
-                      {{ m.status === 'failed' ? mapError(m.error_msg, { fallback: 'episode.export.mergeFailed' }) : t('episode.export.merging') }}
+                      <template v-if="m.status === 'failed'">
+                        {{ mapError(m.error_msg, { fallback: 'episode.export.mergeFailed' }) }}
+                      </template>
+                      <template v-else>
+                        <span>{{ mergeProgressLabel(m) }}</span>
+                        <div class="merge-progress-track" aria-hidden="true">
+                          <div class="merge-progress-fill" :style="{ width: `${mergeProgressOf(m)}%` }" />
+                        </div>
+                      </template>
                     </div>
                     <span v-if="m.status === 'completed' && m.merged_url" class="merge-card-play">
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"/></svg>
@@ -2036,6 +2044,33 @@ function toggleSelectAllExport() {
 async function loadExportMerges() {
   if (!epId.value) return
   try { exportMerges.value = await mergeAPI.list(epId.value) || [] } catch { /* 静默 */ }
+}
+
+function mergeProgressOf(m) {
+  const n = Number(m?.progress ?? m?.Progress)
+  if (!Number.isFinite(n) || n < 0) return 0
+  return Math.max(0, Math.min(100, Math.round(n)))
+}
+
+function mergeProgressLabel(m) {
+  const n = mergeProgressOf(m)
+  if (n <= 0) return t('episode.export.merging')
+  return t('episode.export.mergingProgress', { n })
+}
+
+function patchExportMergeRow(row) {
+  if (!row?.id) return
+  const idx = exportMerges.value.findIndex(m => Number(m.id) === Number(row.id))
+  if (idx < 0) {
+    exportMerges.value = [row, ...exportMerges.value]
+    return
+  }
+  const next = { ...exportMerges.value[idx], ...row }
+  exportMerges.value = [
+    ...exportMerges.value.slice(0, idx),
+    next,
+    ...exportMerges.value.slice(idx + 1),
+  ]
 }
 
 function askDeleteMerge(m) {
@@ -5149,10 +5184,10 @@ async function doMerge(ids) {
     return
   }
 
-  // 按本次 merge_id 轮询，避免误用上一份已完成成片；完成后强制刷新列表
-  for (let i = 0; i < 180; i++) {
+  // 按本次 merge_id 轮询进度；完成后强制刷新列表
+  for (let i = 0; i < 300; i++) {
     if (token !== mergePollToken) return
-    await sleep(i === 0 ? 1200 : 2000)
+    await sleep(i === 0 ? 800 : 1000)
     if (token !== mergePollToken) return
 
     let row = null
@@ -5171,6 +5206,8 @@ async function doMerge(ids) {
       row = exportMerges.value.find(m => Number(m.id) === Number(mergeId)) || null
       if (row) mergeData.value = row
     }
+
+    if (row) patchExportMergeRow(row)
 
     const status = row?.status
     if (status !== 'completed' && status !== 'failed') continue
@@ -8135,16 +8172,32 @@ button.video-task-metric.on { box-shadow: 0 0 0 2px var(--accent); }
   width: 100%;
   aspect-ratio: 16 / 9;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   padding: 0 12px;
   border-radius: 6px;
   background: var(--surface-muted);
   color: var(--text-3);
   font-size: 11px;
   text-align: center;
+  box-sizing: border-box;
 }
 .merge-card-pending.is-failed { color: var(--error); background: var(--error-bg); }
+.merge-progress-track {
+  width: 72%;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-3) 18%, transparent);
+  overflow: hidden;
+}
+.merge-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent, #c45c26);
+  transition: width 0.35s ease;
+}
 .merge-card-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-3); min-width: 0; }
 .merge-card-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
 .merge-card.playable { cursor: pointer; }

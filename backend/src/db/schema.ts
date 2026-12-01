@@ -275,6 +275,8 @@ export const videoMerges = sqliteTable('video_merges', {
   scenes: text('scenes'), // JSON
   mergedUrl: text('merged_url'),
   duration: integer('duration'),
+  /** 拼接进度 0–100；processing 时由 ffmpeg 回调刷新 */
+  progress: integer('progress').default(0),
   taskId: text('task_id'),
   errorMsg: text('error_msg'),
   createdAt: text('created_at').notNull(),

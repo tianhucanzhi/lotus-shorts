@@ -1280,6 +1280,7 @@
       "mergeSelected": "Merge Selected ({n})",
       "selectFirst": "Select at least one shot with a generated video first",
       "merging": "Merging…",
+      "mergingProgress": "Merging {n}%",
       "mergingToast": "Merging...",
       "mergeDone": "Merge complete",
       "mergeFailed": "Merge failed",
