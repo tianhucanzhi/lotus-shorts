@@ -2629,6 +2629,34 @@ function sortVideosForMerge(videoNodes) {
   })
 }
 
+/** 跨场淡化用场景键：优先地点，其次场景名 */
+function resolveShotSceneKey(shotNode) {
+  const payload = shotNode?.data?.payload || {}
+  const key = payload.shotLocation || payload.shotScene || ''
+  return String(key || '').trim() || null
+}
+
+function resolveVideoSceneKey(videoNode, shotById) {
+  const payload = videoNode?.data?.payload || {}
+  const direct = payload.shotLocation || payload.shotScene || ''
+  if (String(direct || '').trim()) return String(direct).trim()
+  const shotId = payload.shotSourceNodeId
+  if (!shotId) return null
+  const shot = shotById?.get?.(shotId) || findNode(shotId) || nodes.value.find((n) => n.id === shotId)
+  return resolveShotSceneKey(shot)
+}
+
+function buildMergeClipsForVideos(orderedVideos, shotById) {
+  return orderedVideos.map((video) => {
+    const shotId = video.data?.payload?.shotSourceNodeId
+    const shot = shotById?.get?.(shotId) || (shotId ? (findNode(shotId) || nodes.value.find((n) => n.id === shotId)) : null)
+    return {
+      lines: shot ? extractDialoguesFromShotNode(shot) : [],
+      sceneKey: resolveVideoSceneKey(video, shotById),
+    }
+  })
+}
+
 async function runMergeJob(mergeNodeId, orderedSources, options = {}) {
   const urls = orderedSources.map((node) => resolveVideoNodeUrl(node)).filter(Boolean)
   if (urls.length < 2) {
@@ -2758,10 +2786,7 @@ async function handleBatchStoryboardMerge() {
   }
 
   const shotById = new Map(shots.map((shot) => [shot.id, shot]))
-  const subtitleClips = ordered.map((video) => {
-    const shot = shotById.get(video.data?.payload?.shotSourceNodeId)
-    return { lines: shot ? extractDialoguesFromShotNode(shot) : [] }
-  })
+  const subtitleClips = buildMergeClipsForVideos(ordered, shotById)
 
   layoutStoryboardBranch(ownerId, { fit: false })
   scheduleSaveGraph(projectId.value, () => toGraph())
@@ -2826,7 +2851,10 @@ async function handleMergeSelectedVideos() {
     }, { source: 'system' })
   }
   scheduleSaveGraph(projectId.value, () => toGraph())
-  await runMergeJob(mergeNode.id, ordered)
+  await runMergeJob(mergeNode.id, ordered, {
+    burnSubtitles: burnSubtitlesOnMerge.value,
+    clips: buildMergeClipsForVideos(ordered),
+  })
   nextTick(() => fitSelected())
 }
 
@@ -2843,7 +2871,10 @@ async function handleRemergeDockNode() {
     window.$message?.warning(t('canvas.merge.needVideos'))
     return
   }
-  await runMergeJob(mergeNode.id, ordered)
+  await runMergeJob(mergeNode.id, ordered, {
+    burnSubtitles: burnSubtitlesOnMerge.value,
+    clips: buildMergeClipsForVideos(ordered),
+  })
 }
 
 function handleUngroupSelected() {

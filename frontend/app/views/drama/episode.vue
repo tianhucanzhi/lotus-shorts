@@ -1053,7 +1053,7 @@
               <div v-if="exportMerges.length" class="export-merge-strip">
                 <div
                   v-for="m in exportMerges"
-                  :key="m.id"
+                  :key="`${m.id}-${m.status}-${m.merged_url || ''}`"
                   :class="['merge-card', m.status === 'completed' && m.merged_url && 'playable']"
                   :role="m.status === 'completed' && m.merged_url ? 'button' : undefined"
                   :tabindex="m.status === 'completed' && m.merged_url ? 0 : undefined"
@@ -2007,6 +2007,7 @@ const exportSelectedIds = ref([]) // 勾选的镜头 id
 const exportMerges = ref([])      // 成片(拼接记录)列表
 const mergeDelete = ref({ open: false, loading: false, id: null })
 let exportSelTouched = false      // 用户手动操作过选择后,不再自动全选
+let mergePollToken = 0           // 取消上一次拼接轮询，避免串台
 
 const exportReadyIds = computed(() => sbs.value.filter(s => hasVid(s)).map(s => s.id))
 const exportSelectedReadyIds = computed(() => exportSelectedIds.value.filter(id => exportReadyIds.value.includes(id)))
@@ -5134,25 +5135,54 @@ async function doMerge(ids) {
     toast.error(t('episode.export.selectFirst'))
     return
   }
+
+  const token = ++mergePollToken
+  let mergeId = null
   try {
-    await mergeAPI.merge(epId.value, storyboardIds)
+    const res = await mergeAPI.merge(epId.value, storyboardIds)
+    mergeId = res?.merge_id ?? res?.mergeId ?? null
     toast.success(t('episode.export.mergingToast'))
+    // 立刻拉列表，成片区先出现「拼接中」卡片
+    await loadExportMerges()
   } catch (e) {
     toastError(e, { fallback: 'episode.export.mergeFailed' })
     return
   }
-  const poll = setInterval(async () => {
-    try { mergeData.value = await mergeAPI.status(epId.value) } catch {}
-    if (mergeData.value?.status === 'completed' || mergeData.value?.status === 'failed') {
-      clearInterval(poll)
-      if (mergeData.value.status === 'completed') {
-        toast.success(t('episode.export.mergeDone'))
-        loadExportMerges()
-      } else {
-        toastError(mergeData.value?.error_msg || mergeData.value?.errorMsg, { fallback: 'episode.export.mergeFailed' })
+
+  // 按本次 merge_id 轮询，避免误用上一份已完成成片；完成后强制刷新列表
+  for (let i = 0; i < 180; i++) {
+    if (token !== mergePollToken) return
+    await sleep(i === 0 ? 1200 : 2000)
+    if (token !== mergePollToken) return
+
+    let row = null
+    try {
+      const latest = await mergeAPI.status(epId.value)
+      mergeData.value = latest
+      if (mergeId != null && latest && Number(latest.id) === Number(mergeId)) {
+        row = latest
+      } else if (mergeId == null) {
+        row = latest
       }
+    } catch { /* 静默，下一轮再试 */ }
+
+    if (!row && mergeId != null) {
+      await loadExportMerges()
+      row = exportMerges.value.find(m => Number(m.id) === Number(mergeId)) || null
+      if (row) mergeData.value = row
     }
-  }, 3000)
+
+    const status = row?.status
+    if (status !== 'completed' && status !== 'failed') continue
+
+    await loadExportMerges()
+    if (status === 'completed') {
+      toast.success(t('episode.export.mergeDone'))
+    } else {
+      toastError(row?.error_msg || row?.errorMsg, { fallback: 'episode.export.mergeFailed' })
+    }
+    return
+  }
 }
 async function loadConfigs() {
   try {

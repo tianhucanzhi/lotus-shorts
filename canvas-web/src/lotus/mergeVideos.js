@@ -14,7 +14,7 @@ function authHeaders() {
 
 /**
  * @param {string[]} urls
- * @param {{ burnSubtitles?: boolean, clips?: { lines: string[] }[] }} [options]
+ * @param {{ burnSubtitles?: boolean, clips?: { lines: string[], sceneKey?: string|number|null }[] }} [options]
  * @returns {Promise<{ url: string, duration: number, clips: number, burnedSubtitles?: boolean }>}
  */
 export async function mergeCanvasVideos(urls, options = {}) {
@@ -30,6 +30,7 @@ export async function mergeCanvasVideos(urls, options = {}) {
       lines: Array.isArray(clip?.lines)
         ? clip.lines.map((line) => String(line || '').trim()).filter(Boolean)
         : [],
+      sceneKey: clip?.sceneKey ?? clip?.scene_key ?? null,
     }))
   }
 

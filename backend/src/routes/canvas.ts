@@ -33,14 +33,14 @@ app.post('/ensure-sample', async (c) => {
  * body: {
  *   urls: string[],
  *   burnSubtitles?: boolean,
- *   clips?: { lines: string[] }[]  // 与 urls 对齐的分镜对白
+ *   clips?: { lines: string[], sceneKey?: string|number|null }[]  // 与 urls 对齐的分镜对白/场景
  * }
  * 返回: { url, duration, clips, burnedSubtitles? }
  */
 app.post('/merge-videos', async (c) => {
   let urls: string[] = []
   let burnSubtitles = false
-  let clips: { lines: string[] }[] = []
+  let clips: { lines: string[]; sceneKey?: string | number | null }[] = []
   try {
     const body = await c.req.json()
     if (Array.isArray(body?.urls)) {
@@ -52,6 +52,7 @@ app.post('/merge-videos', async (c) => {
         lines: Array.isArray(clip?.lines)
           ? clip.lines.map((line: unknown) => String(line || '').trim()).filter(Boolean)
           : [],
+        sceneKey: clip?.scene_key ?? clip?.sceneKey ?? null,
       }))
     }
   } catch {

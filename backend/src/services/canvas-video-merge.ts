@@ -1,5 +1,6 @@
 /**
- * 画布多视频拼接：接受本地 static / canvas files / 公网 URL，按序 concat 成片。
+ * 画布多视频拼接：接受本地 static / canvas files / 公网 URL，按序成片。
+ * 同场景硬切，跨场景（clips.sceneKey）短 xfade + acrossfade。
  */
 import fs from 'fs'
 import path from 'path'
@@ -11,6 +12,7 @@ import { ffmpeg, checkFfmpegSuite } from '../utils/ffmpeg.js'
 import { DATA_ROOT, STORAGE_ROOT } from '../utils/paths.js'
 import { extractVideoPoster } from '../utils/video-poster.js'
 import { logTaskError, logTaskStart, logTaskSuccess } from '../utils/task-logger.js'
+import { concatVideosWithCrossSceneXfade, probeMedia } from './ffmpeg-xfade-concat.js'
 
 const MAX_CLIPS = 40
 const DOWNLOAD_TIMEOUT_MS = 120_000
@@ -80,20 +82,6 @@ async function resolveToLocalFile(rawUrl: string, tempDir: string, index: number
   }
 }
 
-async function probeMedia(filePath: string): Promise<{ hasAudio: boolean; duration: number }> {
-  return new Promise((resolve) => {
-    ffmpeg.ffprobe(filePath, (err, metadata) => {
-      if (err) {
-        resolve({ hasAudio: false, duration: 0 })
-        return
-      }
-      const hasAudio = (metadata.streams || []).some((s) => s.codec_type === 'audio')
-      const duration = Number(metadata.format?.duration) || 0
-      resolve({ hasAudio, duration })
-    })
-  })
-}
-
 function getMergedDuration(filePath: string): Promise<number> {
   return new Promise((resolve) => {
     ffmpeg.ffprobe(filePath, (err, metadata) => {
@@ -118,6 +106,8 @@ function getMergedDuration(filePath: string): Promise<number> {
 export type MergeSubtitleClip = {
   /** 该镜对白句（已含「角色：内容」更好） */
   lines?: string[]
+  /** 场景键：同场硬切、跨场 xfade；可用地点/场景名 */
+  sceneKey?: string | number | null
 }
 
 export type MergeCanvasVideosOptions = {
@@ -248,59 +238,13 @@ async function burnAssSubtitles(inputPath: string, assPath: string, outputPath: 
   })
 }
 
-async function runConcat(absVideos: string[], outputPath: string): Promise<void> {
-  const n = absVideos.length
-  const mediaMeta = await Promise.all(absVideos.map(probeMedia))
-  const filterParts: string[] = []
-  const concatPads: string[] = []
-  let lavfiCount = 0
-  for (let i = 0; i < n; i++) {
-    filterParts.push(
-      `[${i}:v]fps=24,format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS[v${i}]`,
-    )
-    if (mediaMeta[i].hasAudio) {
-      filterParts.push(
-        `[${i}:a]aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a${i}]`,
-      )
-    } else {
-      const silentIdx = n + lavfiCount
-      lavfiCount += 1
-      filterParts.push(
-        `[${silentIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a${i}]`,
-      )
-    }
-    concatPads.push(`[v${i}][a${i}]`)
-  }
-  const filterComplex = `${filterParts.join(';')};${concatPads.join('')}concat=n=${n}:v=1:a=1[v][a]`
-
-  await new Promise<void>((resolve, reject) => {
-    let cmd = ffmpeg()
-    for (const abs of absVideos) cmd = cmd.input(abs)
-    for (let i = 0; i < n; i++) {
-      if (mediaMeta[i].hasAudio) continue
-      const dur = Math.max(0.1, mediaMeta[i].duration || 1)
-      cmd = cmd
-        .input('anullsrc=channel_layout=stereo:sample_rate=48000')
-        .inputOptions(['-f', 'lavfi', '-t', String(dur)])
-    }
-    cmd
-      .complexFilter(filterComplex)
-      .outputOptions([
-        '-map', '[v]',
-        '-map', '[a]',
-        '-c:v', 'libx264',
-        '-preset', 'medium',
-        '-crf', '23',
-        '-c:a', 'aac',
-        '-ar', '48000',
-        '-b:a', '192k',
-        '-movflags', '+faststart',
-      ])
-      .output(outputPath)
-      .on('end', () => resolve())
-      .on('error', (err) => reject(err))
-      .run()
-  })
+async function runConcat(
+  absVideos: string[],
+  outputPath: string,
+  sceneKeys: Array<string | number | null | undefined> = [],
+): Promise<{ xfadeCount: number }> {
+  const result = await concatVideosWithCrossSceneXfade(absVideos, outputPath, { sceneKeys })
+  return { xfadeCount: result.xfadeCount }
 }
 
 export async function mergeCanvasVideos(
@@ -322,9 +266,11 @@ export async function mergeCanvasVideos(
       lines: Array.isArray(clip?.lines)
         ? clip.lines.map((line) => String(line || '').trim()).filter(Boolean)
         : [],
+      sceneKey: clip?.sceneKey ?? null,
     }))
-    : list.map(() => ({ lines: [] }))
-  while (subtitleClips.length < list.length) subtitleClips.push({ lines: [] })
+    : list.map(() => ({ lines: [], sceneKey: null }))
+  while (subtitleClips.length < list.length) subtitleClips.push({ lines: [], sceneKey: null })
+  const sceneKeys = subtitleClips.map((c) => c.sceneKey ?? null)
 
   const tempDir = path.join(STORAGE_ROOT, 'tmp', `canvas-merge-${randomUUID()}`)
   ensureDir(tempDir)
@@ -332,6 +278,7 @@ export async function mergeCanvasVideos(
     clips: list.length,
     burnSubtitles,
     dialogueClips: subtitleClips.filter((c) => c.lines?.length).length,
+    sceneKeyed: sceneKeys.filter((k) => k != null && String(k).trim()).length,
   })
 
   try {
@@ -346,6 +293,7 @@ export async function mergeCanvasVideos(
     const outputPath = path.join(outputDir, outputFilename)
 
     const hasAnyDialogue = subtitleClips.some((clip) => (clip.lines || []).length > 0)
+    let xfadeCount = 0
     if (burnSubtitles && hasAnyDialogue) {
       // 逐镜烧录再拼接：避免整片 ASS 按预探测时长累加、与 fps=24 concat 漂移
       const burnedClips: string[] = []
@@ -363,9 +311,9 @@ export async function mergeCanvasVideos(
         await burnAssSubtitles(absVideos[i], assPath, burnedPath)
         burnedClips.push(burnedPath)
       }
-      await runConcat(burnedClips, outputPath)
+      ;({ xfadeCount } = await runConcat(burnedClips, outputPath, sceneKeys))
     } else {
-      await runConcat(absVideos, outputPath)
+      ;({ xfadeCount } = await runConcat(absVideos, outputPath, sceneKeys))
     }
 
     const duration = await getMergedDuration(outputPath)
@@ -377,6 +325,7 @@ export async function mergeCanvasVideos(
       duration,
       clips: list.length,
       burnedSubtitles: burnSubtitles && hasAnyDialogue,
+      xfadeCount,
     })
     return {
       url: `/${mergedRelative}`,
