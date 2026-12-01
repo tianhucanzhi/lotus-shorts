@@ -567,7 +567,12 @@
         "t2i": {
           "label": "Text to Image",
           "desc": "No-reference image gen (default Qwen-Image-2512).",
-          "hint": "Saved to workspace/comfyui/t2i.json. Add model name qwen-image-2512; used when there is no reference image and MiniMax is not selected."
+          "hint": "Saved to workspace/comfyui/t2i.json. Add model name qwen-image-2512; used when there is no reference image and MiniMax / Qwen 2.1 is not selected."
+        },
+        "t2i_qwen21": {
+          "label": "Text to Image Qwen 2.1",
+          "desc": "Local Qwen Image 2.1 T2I. Needs TextEncodeQwenImage21 + ResolutionSelector + ComfySwitch.",
+          "hint": "Saved to workspace/comfyui/t2i-qwen21.json. Add model name qwen-image-2.1; used when there is no reference image. Official API JSON with caption-expansion nodes is also supported."
         },
         "t2i_minimax": {
           "label": "Text to Image MiniMax H3",

@@ -577,7 +577,12 @@
         "t2i": {
           "label": "文生图",
           "desc": "用于角色 / 场景 / 道具等无参考图的生图（默认 Qwen-Image-2512）。",
-          "hint": "保存至 workspace/comfyui/t2i.json。图片配置模型可写 qwen-image-2512；无参考图且未选 MiniMax 时走此工作流。"
+          "hint": "保存至 workspace/comfyui/t2i.json。图片配置模型可写 qwen-image-2512；无参考图且未选 MiniMax / Qwen 2.1 时走此工作流。"
+        },
+        "t2i_qwen21": {
+          "label": "文生图 Qwen 2.1",
+          "desc": "Qwen Image 2.1 本地文生图。需含 TextEncodeQwenImage21 + ResolutionSelector + ComfySwitch。",
+          "hint": "保存至 workspace/comfyui/t2i-qwen21.json。图片配置模型写 qwen-image-2.1；无参考图时自动走此工作流。可粘贴带扩写节点的完整 API JSON。"
         },
         "t2i_minimax": {
           "label": "文生图 MiniMax H3",

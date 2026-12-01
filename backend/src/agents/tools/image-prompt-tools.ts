@@ -13,8 +13,13 @@ import { z } from 'zod'
 import { db, schema } from '../../db/index.js'
 import { eq } from 'drizzle-orm'
 import { now } from '../../utils/response.js'
-import { getDramaStylePrompt } from '../../services/style-preset.js'
+import { adaptStylePromptForSubject, getDramaStylePrompt } from '../../services/style-preset.js'
 import { getDramaId } from '../context.js'
+
+function withStylePrefix(stylePrompt: string, prompt: string, subject: 'character' | 'scene' | 'prop') {
+  const style = adaptStylePromptForSubject(stylePrompt, subject)
+  return style ? `${style}, ${prompt}` : prompt
+}
 
 // ─── 角色提示词 ───────────────────────────────────────
 
@@ -57,7 +62,7 @@ const saveCharacterFinalPrompt = createTool({
     if (!c) return { error: 'Character not found' }
 
     const stylePrompt = await getDramaStylePrompt(dramaId)
-    const finalPrompt = stylePrompt ? `${stylePrompt}, ${prompt}` : prompt
+    const finalPrompt = withStylePrefix(stylePrompt, prompt, 'character')
     await db.update(schema.characters)
       .set({ finalPrompt, updatedAt: now() })
       .where(eq(schema.characters.id, character_id))
@@ -111,7 +116,7 @@ const saveSceneFinalPrompt = createTool({
     if (!s) return { error: 'Scene not found' }
 
     const stylePrompt = await getDramaStylePrompt(dramaId)
-    const finalPrompt = stylePrompt ? `${stylePrompt}, ${prompt}` : prompt
+    const finalPrompt = withStylePrefix(stylePrompt, prompt, 'scene')
     await db.update(schema.scenes)
       .set({ finalPrompt, updatedAt: now() })
       .where(eq(schema.scenes.id, scene_id))
@@ -164,7 +169,7 @@ const savePropFinalPrompt = createTool({
     if (!p) return { error: 'Prop not found' }
 
     const stylePrompt = await getDramaStylePrompt(dramaId)
-    const finalPrompt = stylePrompt ? `${stylePrompt}, ${prompt}` : prompt
+    const finalPrompt = withStylePrefix(stylePrompt, prompt, 'prop')
     await db.update(schema.props)
       .set({ finalPrompt, updatedAt: now() })
       .where(eq(schema.props.id, prop_id))

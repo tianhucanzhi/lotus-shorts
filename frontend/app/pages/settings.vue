@@ -363,7 +363,7 @@
               @click="selectComfyuiKind(k.kind)"
             >
               <span class="agent-type-badge comfyui-kind-badge">
-                <ImageIcon v-if="k.kind === 't2i' || k.kind === 't2i_minimax'" :size="14" />
+                <ImageIcon v-if="k.kind === 't2i' || k.kind === 't2i_qwen21' || k.kind === 't2i_minimax'" :size="14" />
                 <Images v-else-if="k.kind === 'i2i'" :size="14" />
                 <Clapperboard v-else :size="14" />
               </span>
@@ -374,7 +374,7 @@
           <div class="settings-scroll skills-main">
             <div class="settings-head skills-head">
               <div class="provider-badge skills-head-badge" data-provider="comfyui">
-                <ImageIcon v-if="comfyuiKind === 't2i' || comfyuiKind === 't2i_minimax'" :size="16" />
+                <ImageIcon v-if="comfyuiKind === 't2i' || comfyuiKind === 't2i_qwen21' || comfyuiKind === 't2i_minimax'" :size="16" />
                 <Images v-else-if="comfyuiKind === 'i2i'" :size="16" />
                 <Clapperboard v-else :size="16" />
               </div>
@@ -419,6 +419,24 @@
                   <div class="comfyui-node-card">
                     <span class="comfyui-node-key">latent</span>
                     <span class="comfyui-node-val mono">{{ comfyuiNodes.latent }}</span>
+                  </div>
+                </div>
+                <div v-else-if="comfyuiNodes && comfyuiKind === 't2i_qwen21'" class="comfyui-node-grid">
+                  <div class="comfyui-node-card">
+                    <span class="comfyui-node-key">encode</span>
+                    <span class="comfyui-node-val mono">{{ comfyuiNodes.encode }}</span>
+                  </div>
+                  <div class="comfyui-node-card">
+                    <span class="comfyui-node-key">prompt</span>
+                    <span class="comfyui-node-val mono">{{ comfyuiNodes.prompt }}</span>
+                  </div>
+                  <div class="comfyui-node-card">
+                    <span class="comfyui-node-key">sampler</span>
+                    <span class="comfyui-node-val mono">{{ comfyuiNodes.sampler }}</span>
+                  </div>
+                  <div v-if="comfyuiNodes.resolution" class="comfyui-node-card">
+                    <span class="comfyui-node-key">resolution</span>
+                    <span class="comfyui-node-val mono">{{ comfyuiNodes.resolution }}</span>
                   </div>
                 </div>
                 <div v-else-if="comfyuiNodes && comfyuiKind === 't2i_minimax'" class="comfyui-node-grid">
@@ -1060,7 +1078,7 @@ const providerPresets = {
     'real-api': { label: 'Real-API', baseUrl: REAL_API_BASE, models: [...REAL_API_IMAGE_MODELS] },
     gemini: { label: 'Gemini 官方', baseUrl: 'https://generativelanguage.googleapis.com', models: ['gemini-3-pro-image', 'gemini-3.1-flash-image'] },
     openai: { label: 'OpenAI 官方', baseUrl: 'https://api.openai.com', models: ['gpt-image-2'] },
-    comfyui: { label: 'ComfyUI 本地', baseUrl: 'http://127.0.0.1:8188', models: ['qwen-image-2512', 'qwen-image-edit-2509', 'minimax-h3-image'] },
+    comfyui: { label: 'ComfyUI 本地', baseUrl: 'http://127.0.0.1:8188', models: ['qwen-image-2512', 'qwen-image-2.1', 'qwen-image-edit-2509', 'minimax-h3-image'] },
   },
   video: {
     'real-api': { label: 'Real-API', baseUrl: REAL_API_BASE, models: [...REAL_API_VIDEO_MODELS] },
@@ -1640,6 +1658,7 @@ async function saveStyle() {
 const comfyuiKind = ref('t2i')
 const comfyuiKinds = ref([
   { kind: 't2i', runtime_ready: true },
+  { kind: 't2i_qwen21', runtime_ready: true },
   { kind: 't2i_minimax', runtime_ready: true },
   { kind: 'i2i', runtime_ready: true },
   { kind: 'i2v', runtime_ready: true },

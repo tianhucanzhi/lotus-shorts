@@ -96,3 +96,48 @@ export async function getDramaStylePrompt(dramaId: number | null | undefined): P
   if (!drama?.style) return ''
   return getStylePromptByValue(drama.style, drama.userId)
 }
+
+export type StyleSubject = 'character' | 'scene' | 'prop'
+
+/** 角色向子句（拼进道具/场景会诱使模型画出小人） */
+const CHAR_CLAUSE_RE =
+  /\b(character|characters|person|people|human|humans|actor|actress|idol|face|faces|facial|eyes|eye|skin|pores?|anatomy|proportions?|portrait|hair|hairs|brow|brows|lip|lips|makeup|freckles?|body|bodies|chibi|cast|costume|costumes|outfit|outfits|clothing|fashion|apparel|garment|silhouette)\b|角色|人物|人脸|皮肤|大眼|五官|发型|身材|演员|服饰|服装/i
+
+/**
+ * 按主体类型裁剪视觉风格前缀。
+ * 角色保留完整风格；场景/道具去掉人物五官/服饰等描述，并补上「不要出人」约束，
+ * 避免 Qwen Image 等模型把「3D 漫剧角色关键艺术」理解成必须画小人。
+ */
+export function adaptStylePromptForSubject(
+  stylePrompt: string | null | undefined,
+  subject: StyleSubject,
+): string {
+  const raw = String(stylePrompt || '').trim()
+  if (!raw) return ''
+  if (subject === 'character') return raw
+
+  const kept = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((clause) => !CHAR_CLAUSE_RE.test(clause))
+
+  let base = kept.join(', ').replace(/,\s*,/g, ', ').replace(/^,\s*|,\s*$/g, '').trim()
+  if (!base) {
+    // 风格词几乎全是角色向时，至少保留介质提示
+    base = 'stylized high-detail art medium matching the project visual style, refined materials and lighting'
+  }
+
+  if (subject === 'prop') {
+    return [
+      base,
+      'same art medium and material quality applied to a single product still-life object only',
+      'no people, no character, no figure, no hands, no face, no human silhouette',
+    ].join(', ')
+  }
+
+  return [
+    base,
+    'empty establishing environment shot with no people and no characters visible',
+  ].join(', ')
+}
