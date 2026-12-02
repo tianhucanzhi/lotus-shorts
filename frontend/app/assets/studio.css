@@ -19,6 +19,7 @@
   --bg-active: rgba(163, 59, 43, 0.08);
   --bg-input: var(--surface-input);
   --bg-surface: var(--surface-raised);
+  --bg-elevated: var(--surface-raised);
 
   --border: rgba(20, 17, 12, 0.12);
   --border-strong: rgba(20, 17, 12, 0.2);
@@ -163,6 +164,7 @@
   --bg-3: #2c2620;
   --bg-hover: rgba(255, 255, 255, 0.03);
   --bg-active: rgba(163, 59, 43, 0.12);
+  --bg-elevated: var(--surface-raised);
 
   --border: rgba(243, 236, 217, 0.12);
   --border-strong: rgba(243, 236, 217, 0.22);

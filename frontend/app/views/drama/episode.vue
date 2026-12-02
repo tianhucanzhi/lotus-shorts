@@ -46,6 +46,7 @@
             :options="imageModelOptions"
             :default-label="t('episode.model.defaultWith', { model: imageModelOptions[0].model })"
             :show-config="imageModelMultiCfg"
+            :panel-width="300"
           />
           <ModelSelect
             v-if="videoModelOptions.length"
@@ -54,6 +55,7 @@
             :options="videoModelOptions"
             :default-label="t('episode.model.defaultWith', { model: videoModelOptions[0].model })"
             :show-config="videoModelMultiCfg"
+            :panel-width="300"
           />
           <ModelSelect
             v-model="episodeResolution"
@@ -1422,6 +1424,7 @@
                         :options="imageModelOptions"
                         :default-label="t('episode.asset.variantsModelFollow', { model: effectiveImageModelLabel })"
                         :show-config="imageModelMultiCfg"
+                        :panel-width="300"
                       />
                     </div>
                     <span class="asset-variant-presets-label">{{ t('episode.asset.variantsOneClick') }}</span>
@@ -1973,6 +1976,7 @@ import { api, dramaAPI, episodeAPI, storyboardAPI, characterAPI, sceneAPI, propA
 import { startTour, autoTour } from '~/composables/useTour'
 import { useAgent } from '~/composables/useAgent'
 import { resolveTextModelSelection } from '~/utils/text-model-selection'
+import { useRealApiModelPrices } from '~/composables/useRealApiModelPrices'
 import { toastError, mapError, classifyError, MODERATION_RE } from '~/composables/useToast'
 import LocaleSwitcher from '~/components/LocaleSwitcher.vue'
 import brandLogo from '~/assets/brand-logo.png'
@@ -3465,9 +3469,17 @@ function ownerConfigId(options, key) {
 function hasMultiConfigs(options) {
   return new Set(options.map(o => o.configId)).size > 1
 }
+const { ensureLoaded: ensureRealApiPrices, priceLabelOf } = useRealApiModelPrices()
+
 const textModelOptions = computed(() => collectModelOptions(textConfigs.value))
-const imageModelOptions = computed(() => collectModelOptions(imageConfigs.value))
-const videoModelOptions = computed(() => collectModelOptions(videoConfigs.value))
+const imageModelOptions = computed(() => collectModelOptions(imageConfigs.value).map((o) => ({
+  ...o,
+  priceLabel: priceLabelOf(o.model),
+})))
+const videoModelOptions = computed(() => collectModelOptions(videoConfigs.value).map((o) => ({
+  ...o,
+  priceLabel: priceLabelOf(o.model),
+})))
 const selectedVideoConfig = computed(() => {
   const selected = videoModelOptions.value.find(option => option.key === videoModel.value)
   if (selected) return videoConfigs.value.find(config => config.id === selected.configId)
@@ -5234,7 +5246,12 @@ async function loadConfigs() {
   } catch (e) { console.error('Failed to load AI configs', e) }
 }
 
-onMounted(async () => { await refresh(); loadConfigs(); syncExtractStatus() })
+onMounted(async () => {
+  await refresh()
+  loadConfigs()
+  syncExtractStatus()
+  void ensureRealApiPrices()
+})
 
 // ===== 应用内引导（工作台）：沿左侧进度栏走 6 步流水线 =====
 const EPISODE_TOUR = [

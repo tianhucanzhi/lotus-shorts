@@ -17,7 +17,7 @@
       :other-factory-label="t('common.modelPicker.other')"
       :local-label="t('common.local')"
       trigger-width="100%"
-      :panel-width="280"
+      :panel-width="panelWidth"
       @update:model-value="onPick"
     />
   </div>
@@ -38,6 +38,8 @@ const props = defineProps({
   hideDefault: { type: Boolean, default: false },
   /** 分辨率等非模型列表可关分组 */
   groupByBrand: { type: Boolean, default: true },
+  /** 下拉宽度；带价格时可略加宽 */
+  panelWidth: { type: Number, default: 280 },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -55,6 +57,7 @@ const pickerOptions = computed(() => props.options.map((o) => {
     modelName,
     provider: o.provider,
     label,
+    priceLabel: o.priceLabel || '',
   }
 }))
 

@@ -28,6 +28,7 @@
         v-if="open"
         ref="panelRef"
         class="mp-panel"
+        :class="{ 'is-dark': theme === 'dark' }"
         :style="panelStyle"
         @keydown.esc.stop.prevent="open = false"
       >
@@ -85,6 +86,7 @@
               <span v-else class="mp-option-icon is-fallback">{{ (item.modelName || '?').slice(0, 1) }}</span>
               <span class="mp-option-name">{{ item.modelName }}</span>
               <span v-if="item.local" class="mp-local">{{ localLabel }}</span>
+              <span v-if="item.priceLabel" class="mp-price">{{ item.priceLabel }}</span>
               <svg v-if="item.value === modelValue" class="mp-check" viewBox="0 0 16 16" aria-hidden="true">
                 <path fill="currentColor" d="M6.73 11.06 3.47 7.8a.75.75 0 0 1 1.06-1.06l2.2 2.2 4.74-4.74a.75.75 0 0 1 1.06 1.06l-5.27 5.8a.75.75 0 0 1-1.13 0Z" />
               </svg>
@@ -111,7 +113,7 @@ import {
 const LOCAL_PROVIDERS = new Set(['ollama', 'comfyui'])
 
 const props = defineProps({
-  /** [{ value, modelName?, model?, provider?, factory?, icon?, label?, disabled? }] */
+  /** [{ value, modelName?, model?, provider?, factory?, icon?, label?, priceLabel?, disabled? }] */
   options: { type: Array, default: () => [] },
   modelValue: { type: String, default: '' },
   placeholder: { type: String, default: '选择模型' },
@@ -169,6 +171,7 @@ const items = computed(() => props.options.map((option) => {
     value: String(value),
     modelName,
     label: option.label || modelName,
+    priceLabel: String(option.priceLabel || '').trim(),
     iconUrl: resolveOptionIconUrl({ ...option, value, modelName }, iconOpts.value),
     factoryKey: brand,
     factory: brand,
@@ -449,14 +452,42 @@ onBeforeUnmount(() => {
   line-height: 1.3;
 }
 
+.mp-price {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cf-brand, var(--accent, #c45a48)) 12%, transparent);
+  color: var(--cf-brand, var(--accent-text, var(--accent, #c45a48)));
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+}
+.mp-option .mp-check {
+  margin-left: 0;
+}
+.mp-option:not(:has(.mp-price)) .mp-check {
+  margin-left: auto;
+}
+
 .mp-panel {
   position: fixed;
   border: 1px solid var(--cf-border, var(--border, #e6e2da));
   border-radius: 12px;
-  background: var(--cf-bg-elevated, var(--bg-elevated, rgba(255, 255, 255, 0.98)));
+  /* 莲花主站无 --cf-* / --bg-elevated：回退到 --bg-1，避免深色字色配上白底 */
+  background: var(--cf-bg-elevated, var(--bg-elevated, var(--bg-1, var(--surface-raised, #fffdf8))));
+  color: var(--cf-text-primary, var(--text-1, #3c362c));
   backdrop-filter: blur(16px);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
   overflow: hidden;
+}
+.mp-panel.is-dark {
+  background: var(--cf-bg-elevated, var(--bg-elevated, var(--bg-1, #1a1714)));
+  border-color: var(--cf-border, var(--border, rgba(243, 236, 217, 0.12)));
+  color: var(--cf-text-primary, var(--text-1, #cfc6b5));
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
 }
 
 .mp-search {
@@ -522,7 +553,7 @@ onBeforeUnmount(() => {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--cf-text-primary, var(--text-1, #1f1c18));
+  color: inherit;
   font: inherit;
   font-size: 12px;
   text-align: left;
@@ -532,8 +563,15 @@ onBeforeUnmount(() => {
 .mp-option:hover:not(:disabled) {
   background: var(--cf-bg-hover, var(--bg-hover, rgba(0, 0, 0, 0.05)));
 }
+.mp-panel.is-dark .mp-option:hover:not(:disabled) {
+  background: var(--cf-bg-hover, var(--bg-hover, rgba(255, 255, 255, 0.06)));
+}
 .mp-option.is-active {
   background: var(--cf-brand-soft, var(--accent-bg, rgba(196, 90, 72, 0.12)));
+  color: var(--cf-text-primary, var(--text-0, var(--text-1, #3c362c)));
+}
+.mp-panel.is-dark .mp-option.is-active {
+  color: var(--cf-text-primary, var(--text-0, #f3ecd9));
 }
 .mp-option:disabled {
   opacity: 0.45;
@@ -557,7 +595,6 @@ onBeforeUnmount(() => {
   color: var(--cf-text-tertiary, var(--text-3, #8a8f99));
 }
 .mp-check {
-  margin-left: auto;
   flex-shrink: 0;
   width: 14px;
   height: 14px;
