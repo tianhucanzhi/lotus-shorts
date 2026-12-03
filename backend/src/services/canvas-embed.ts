@@ -134,9 +134,20 @@ export async function ensureCanvasServer(opts: {
 
     child = spawn(process.execPath, [entry], {
       env,
-      stdio: ['ignore', 'inherit', 'inherit'],
+      stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     })
+
+    const logChunk = (chunk: Buffer | string, isErr = false) => {
+      const text = String(chunk || '').trimEnd()
+      if (!text) return
+      for (const line of text.split(/\r?\n/)) {
+        if (isErr) console.error(`[canvas-server] ${line}`)
+        else console.log(`[canvas-server] ${line}`)
+      }
+    }
+    child.stdout?.on('data', (chunk) => logChunk(chunk, false))
+    child.stderr?.on('data', (chunk) => logChunk(chunk, true))
 
     child.on('exit', (code, signal) => {
       console.warn(`[canvas] canvas-server 退出 code=${code} signal=${signal}`)
