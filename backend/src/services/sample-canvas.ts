@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import Database from 'better-sqlite3'
 import { eq } from 'drizzle-orm'
 import { isSaas } from '../config/mode.js'
 import { db, schema } from '../db/index.js'
@@ -256,26 +257,116 @@ export async function ensureSampleCanvasForUser(userId: number): Promise<{ proje
   }
 }
 
+/**
+ * 独立版：直接写入 DATA_ROOT/canvas/canvas.db（不依赖 HTTP / 端口上是否已有陌生 canvas-server）。
+ * 必须在 canvas-server 打开该库之前调用，或在其未占用写锁时调用。
+ */
+function seedStandaloneSampleToLocalDb(pack: { manifest: any; graph: any }): string | null {
+  const projectId = `canvas_sample_${CANVAS_SAMPLE_KEY}`
+  const title = String(pack.manifest.projectName || CANVAS_SAMPLE_TITLE)
+  const canvasDir = path.join(DATA_ROOT, 'canvas')
+  fs.mkdirSync(canvasDir, { recursive: true })
+  const dbPath = path.join(canvasDir, 'canvas.db')
+  const canvasDb = new Database(dbPath)
+  try {
+    canvasDb.exec(`
+      CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        createdAt TEXT,
+        updatedAt TEXT
+      );
+      CREATE TABLE IF NOT EXISTS graphs (
+        projectId TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        updatedAt TEXT
+      );
+    `)
+    const cols = canvasDb.prepare(`PRAGMA table_info(projects)`).all() as Array<{ name: string }>
+    const colNames = new Set(cols.map((c) => c.name))
+    if (!colNames.has('ownerUserId')) canvasDb.exec(`ALTER TABLE projects ADD COLUMN ownerUserId TEXT`)
+    if (!colNames.has('meta')) canvasDb.exec(`ALTER TABLE projects ADD COLUMN meta TEXT`)
+
+    const rows = canvasDb.prepare(
+      `SELECT id, name, meta FROM projects`,
+    ).all() as Array<{ id: string; name: string; meta: string | null }>
+    const already = rows.find((p) => {
+      if (p.id === projectId) return true
+      if (String(p.name || '').includes('持械入宋')) return true
+      try {
+        const meta = p.meta ? JSON.parse(p.meta) : null
+        return meta?.sample_key === CANVAS_SAMPLE_KEY || meta?.is_sample === true
+      } catch {
+        return false
+      }
+    })
+    if (already) return already.id
+
+    const ts = new Date().toISOString()
+    const meta = JSON.stringify({
+      is_sample: true,
+      sample_key: CANVAS_SAMPLE_KEY,
+      pack_version: CANVAS_SAMPLE_PACK_VERSION,
+    })
+    const graphJson = JSON.stringify({ ...pack.graph, projectId, updatedAt: ts })
+    const tx = canvasDb.transaction(() => {
+      canvasDb.prepare(
+        `INSERT INTO projects (id, name, createdAt, updatedAt, ownerUserId, meta) VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(projectId, title, ts, ts, null, meta)
+      canvasDb.prepare(
+        `INSERT INTO graphs (projectId, data, updatedAt) VALUES (?, ?, ?)`,
+      ).run(projectId, graphJson, ts)
+    })
+    tx()
+    console.log('[sample-canvas] standalone 已直写示例画布', projectId, `→ ${dbPath}`)
+    return projectId
+  } finally {
+    canvasDb.close()
+  }
+}
+
 /** 独立版：若本地还没有示例画布，从底板复制一份（单机可改，不影响模板文件） */
 export async function ensureStandaloneSampleCanvas(): Promise<{ projectId: string | null }> {
   if (isSaas()) return { projectId: null }
+  const packPath = packDir(CANVAS_SAMPLE_KEY)
   const pack = loadPack(CANVAS_SAMPLE_KEY)
-  if (!pack) return { projectId: null }
+  if (!pack) {
+    console.warn(
+      '[sample-canvas] 缺少模板包，无法发放「案例-持械入宋」',
+      packPath,
+      `(PROJECT_ROOT=${PROJECT_ROOT})`,
+    )
+    return { projectId: null }
+  }
   try {
-    await ensureCanvasServer({ projectRoot: PROJECT_ROOT, dataRoot: DATA_ROOT })
     // 已有示例项目也要落盘媒体（否则拼接成片 /static/merged 为空）
     materializeSamplePackMedia(CANVAS_SAMPLE_KEY)
-    const projectId = `canvas_sample_${CANVAS_SAMPLE_KEY}`
+
+    // 先直写本地库，再拉起 canvas-server（避免端口被陌生进程占用时种到别处）
+    let projectId: string | null = null
+    try {
+      projectId = seedStandaloneSampleToLocalDb(pack)
+    } catch (err: any) {
+      console.warn('[sample-canvas] standalone 直写失败，回退 HTTP', err?.message || err)
+    }
+
+    await ensureCanvasServer({ projectRoot: PROJECT_ROOT, dataRoot: DATA_ROOT })
+    if (projectId) return { projectId }
+
+    // 直写失败时（例如库已被 canvas-server 占用），走 HTTP
+    const fallbackId = `canvas_sample_${CANVAS_SAMPLE_KEY}`
     const listResp = await fetch(`http://${CANVAS_SERVER_HOST}:${CANVAS_SERVER_PORT}/api/projects`, {
       signal: AbortSignal.timeout(8_000),
     })
-    if (!listResp.ok) return { projectId: null }
+    if (!listResp.ok) {
+      console.warn('[sample-canvas] standalone 列项目失败', listResp.status)
+      return { projectId: null }
+    }
     const list = await listResp.json()
     const rows = Array.isArray(list) ? list : []
-    if (rows.some((p: any) => p?.id === projectId || p?.sampleKey === CANVAS_SAMPLE_KEY || p?.meta?.sample_key === CANVAS_SAMPLE_KEY)) {
-      return { projectId }
+    if (rows.some((p: any) => p?.id === fallbackId || p?.sampleKey === CANVAS_SAMPLE_KEY || p?.meta?.sample_key === CANVAS_SAMPLE_KEY)) {
+      return { projectId: fallbackId }
     }
-    // 已有同名案例（旧共享底板）则不重复种
     if (rows.some((p: any) => String(p?.name || '').includes('持械入宋'))) {
       return { projectId: rows.find((p: any) => String(p?.name || '').includes('持械入宋'))?.id || null }
     }
@@ -287,23 +378,36 @@ export async function ensureStandaloneSampleCanvas(): Promise<{ projectId: strin
       sample_key: CANVAS_SAMPLE_KEY,
       pack_version: CANVAS_SAMPLE_PACK_VERSION,
     }
-    await fetch(`http://${CANVAS_SERVER_HOST}:${CANVAS_SERVER_PORT}/api/projects`, {
+    const created = await fetch(`http://${CANVAS_SERVER_HOST}:${CANVAS_SERVER_PORT}/api/projects`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        id: projectId,
+        id: fallbackId,
         name: title,
         createdAt: ts,
         updatedAt: ts,
         meta,
       }),
+      signal: AbortSignal.timeout(15_000),
     })
-    await fetch(`http://${CANVAS_SERVER_HOST}:${CANVAS_SERVER_PORT}/api/graphs/${encodeURIComponent(projectId)}`, {
+    if (!created.ok) {
+      const text = await created.text().catch(() => '')
+      console.warn('[sample-canvas] standalone 创建项目失败', created.status, text.slice(0, 200))
+      return { projectId: null }
+    }
+    const put = await fetch(`http://${CANVAS_SERVER_HOST}:${CANVAS_SERVER_PORT}/api/graphs/${encodeURIComponent(fallbackId)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...pack.graph, projectId, updatedAt: ts }),
+      body: JSON.stringify({ ...pack.graph, projectId: fallbackId, updatedAt: ts }),
+      signal: AbortSignal.timeout(30_000),
     })
-    return { projectId }
+    if (!put.ok) {
+      const text = await put.text().catch(() => '')
+      console.warn('[sample-canvas] standalone 写入图失败', put.status, text.slice(0, 200))
+      return { projectId: null }
+    }
+    console.log('[sample-canvas] standalone 已发放示例画布', fallbackId)
+    return { projectId: fallbackId }
   } catch (err: any) {
     console.warn('[sample-canvas] standalone ensure 失败', err?.message || err)
     return { projectId: null }

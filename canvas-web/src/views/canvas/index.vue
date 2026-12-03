@@ -40,6 +40,8 @@
         @redo="performRedo"
         @rename-project="handleRenameProject"
         @delete-project="requestDeleteProject"
+        @export-project="handleExportProject"
+        @import-project="handleImportProject"
       />
 
       <ApiKeyManager
@@ -262,6 +264,7 @@ import SelectionHandles from './components/SelectionHandles.vue'
 import { WORKFLOW_IDS } from './constants/workflowPresets.js'
 import { getNodeDefaults } from './constants/nodeTypes.js'
 import { mergeCanvasVideos } from '@/lotus/mergeVideos.js'
+import { exportCanvasProject, importCanvasProject } from '@/lotus/canvasPack.js'
 import { extractDialoguesFromShotNode } from './utils/extractShotDialogues.js'
 import {
   autoCanvasTour,
@@ -1681,6 +1684,64 @@ async function handleRenameProject({ id, name }) {
     window.$message?.success(t('canvas.project.renamed'))
   } catch (error) {
     window.$message?.warning(error?.message || t('canvas.project.renameFailed'))
+  }
+}
+
+async function handleExportProject(id) {
+  const projectIdToExport = String(id || projectId.value || '').trim()
+  if (!projectIdToExport) return
+  if (taskPersistenceLocked.value) {
+    window.$message?.warning(t('canvas.project.exportLocked'))
+    return
+  }
+  try {
+    window.$message?.info(t('canvas.project.exporting'))
+    const result = await exportCanvasProject(projectIdToExport)
+    if (result.externalUrls > 0) {
+      window.$message?.warning(t('canvas.project.exportPartial', {
+        media: result.mediaFiles,
+        external: result.externalUrls,
+      }))
+    } else {
+      window.$message?.success(t('canvas.project.exported', { media: result.mediaFiles }))
+    }
+  } catch (error) {
+    window.$message?.error(error?.message || t('canvas.project.exportFailed'))
+  }
+}
+
+async function handleImportProject(file) {
+  if (!file) return
+  if (taskPersistenceLocked.value) {
+    window.$message?.warning(t('canvas.project.importLocked'))
+    return
+  }
+  const request = beginProjectRequest()
+  try {
+    window.$message?.info(t('canvas.project.importing'))
+    const result = await importCanvasProject(file)
+    if (!isCurrentProjectRequest(request)) return
+    const loaded = await loadProject(result.projectId, { activate: false })
+    if (!isCurrentProjectRequest(request)) return
+    abortProjectTasks(projectId.value)
+    if (!await applyLoadedProject(loaded, { request })) return
+    await refreshProjects(request)
+    if (result.externalUrls > 0) {
+      window.$message?.warning(t('canvas.project.importPartial', {
+        name: result.name,
+        media: result.mediaFiles,
+        external: result.externalUrls,
+      }))
+    } else {
+      window.$message?.success(t('canvas.project.imported', {
+        name: result.name,
+        media: result.mediaFiles,
+      }))
+    }
+  } catch (error) {
+    if (isCurrentProjectRequest(request)) {
+      window.$message?.error(error?.message || t('canvas.project.importFailed'))
+    }
   }
 }
 

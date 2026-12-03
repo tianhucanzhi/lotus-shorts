@@ -86,15 +86,44 @@
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            class="project-new-btn"
-            :disabled="controlsLocked"
-            @click="handleCreateProject"
-          >
-            <svg-icon icon="tabler:plus" />
-            <span>{{ $t('canvas.toolbar.newCanvas') }}</span>
-          </button>
+          <div class="project-panel-actions">
+            <button
+              type="button"
+              class="project-new-btn"
+              :disabled="controlsLocked"
+              @click="handleCreateProject"
+            >
+              <svg-icon icon="tabler:plus" />
+              <span>{{ $t('canvas.toolbar.newCanvas') }}</span>
+            </button>
+            <button
+              type="button"
+              class="project-pack-btn"
+              :disabled="controlsLocked || !projectId"
+              :title="$t('canvas.toolbar.exportCanvasTitle')"
+              @click="handleExportProject"
+            >
+              <svg-icon icon="tabler:download" />
+              <span>{{ $t('canvas.toolbar.exportCanvas') }}</span>
+            </button>
+            <button
+              type="button"
+              class="project-pack-btn"
+              :disabled="controlsLocked"
+              :title="$t('canvas.toolbar.importCanvasTitle')"
+              @click="triggerImportProject"
+            >
+              <svg-icon icon="tabler:upload" />
+              <span>{{ $t('canvas.toolbar.importCanvas') }}</span>
+            </button>
+            <input
+              ref="importInputRef"
+              type="file"
+              class="project-import-input"
+              accept=".zip,.lotus-canvas.zip,application/zip"
+              @change="handleImportFileChange"
+            >
+          </div>
         </div>
       </div>
 
@@ -321,6 +350,8 @@ const emit = defineEmits([
   'open-tour',
   'rename-project',
   'delete-project',
+  'export-project',
+  'import-project',
   'undo',
   'redo',
 ])
@@ -328,6 +359,7 @@ const emit = defineEmits([
 const renamingId = ref('')
 const renamingValue = ref('')
 const renameInputRef = ref(null)
+const importInputRef = ref(null)
 
 const imageAspectOptions = IMAGE_ASPECT_OPTIONS
 const videoAspectOptions = VIDEO_ASPECT_OPTIONS
@@ -425,6 +457,26 @@ function handleSelectProject(value) {
 function handleCreateProject() {
   projectPanelVisible.value = false
   emit('create-project')
+}
+
+function handleExportProject() {
+  if (props.controlsLocked || !props.projectId) return
+  projectPanelVisible.value = false
+  emit('export-project', props.projectId)
+}
+
+function triggerImportProject() {
+  if (props.controlsLocked) return
+  importInputRef.value?.click()
+}
+
+function handleImportFileChange(event) {
+  const input = event?.target
+  const file = input?.files?.[0]
+  if (input) input.value = ''
+  if (!file) return
+  projectPanelVisible.value = false
+  emit('import-project', file)
 }
 
 function startRename(item) {
@@ -1134,10 +1186,17 @@ button {
   font-weight: 750;
 }
 
+.project-panel-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .project-new-btn {
+  grid-column: 1 / -1;
   width: 100%;
   min-height: 34px;
-  margin-top: 8px;
   justify-content: center;
   gap: 6px;
   border-style: dashed;
@@ -1153,5 +1212,27 @@ button {
     background: var(--cf-brand-soft);
     color: var(--cf-brand);
   }
+}
+
+.project-pack-btn {
+  min-height: 32px;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid var(--cf-border-strong);
+  border-radius: 10px;
+  background: var(--cf-bg-subtle);
+  color: var(--cf-text-secondary);
+  font-size: 12px;
+  font-weight: 750;
+
+  &:hover:not(:disabled) {
+    border-color: var(--cf-brand);
+    color: var(--cf-brand);
+    background: var(--cf-brand-soft);
+  }
+}
+
+.project-import-input {
+  display: none;
 }
 </style>

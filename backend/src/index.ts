@@ -39,7 +39,7 @@ import {
   proxyToCanvasServer,
   resolveCanvasWebDist,
 } from './services/canvas-embed.js'
-import { materializeSamplePackMedia } from './services/sample-canvas.js'
+import { ensureStandaloneSampleCanvas, materializeSamplePackMedia } from './services/sample-canvas.js'
 import { DATA_ROOT, PROJECT_ROOT } from './utils/paths.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -189,7 +189,14 @@ console.log(`🚀 Lotus Shorts TS server on http://localhost:${port} (mode=${APP
 
 await ensureDefaultAdmin()
 await resumeInterruptedTasks()
-await ensureCanvasServer({ projectRoot, dataRoot: DATA_ROOT })
 materializeSamplePackMedia()
+// 桌面独立版：先直写 canvas.db 再拉起 canvas-server，避免端口被占用时示例种丢
+if (!isSaas()) {
+  await ensureStandaloneSampleCanvas().catch((err) => {
+    console.warn('[sample-canvas] 启动发放失败', err?.message || err)
+  })
+} else {
+  await ensureCanvasServer({ projectRoot, dataRoot: DATA_ROOT })
+}
 
 serve({ fetch: app.fetch, port })
