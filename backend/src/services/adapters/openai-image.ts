@@ -1,7 +1,7 @@
 /**
  * OpenAI / Real-API 图片生成 Adapter
  * - 官方 gpt-image-2 / DALL·E：文生图 /v1/images/generations；参考图 /v1/images/edits（multipart）
- * - gpt-image-2.5/2.6-*（flare/sunburst 等）：统一 /v1/images/generations，参考图用 image_urls（公网 URL）
+ * - gpt-image-2.5/2.6-*、mai-image-*、nano-banana-*：统一 /v1/images/generations，参考图用 image_urls
  * 响应: { data: [{ url | b64_json }] }；异步 jobs: job_id + /v1/images/generations/jobs/{id}
  */
 import type {
@@ -15,9 +15,19 @@ import type {
 import { joinProviderUrl } from './url'
 import { parseDataUrl } from '../../utils/storage.js'
 
-/** Real-API 图生图走 image_urls 的模型族（2.5 / 2.6 …） */
-function isRealApiGptImageUrlRefs(model: string): boolean {
-  return /^gpt-image-2\.(5|6)/i.test(model)
+/** Real-API 图生图走 image_urls 的模型族（gpt-image-2.5/2.6、mai-image、nano-banana） */
+function isRealApiImageUrlRefs(model: string): boolean {
+  const m = String(model || '').toLowerCase()
+  return (
+    /^gpt-image-2\.(5|6)/i.test(m)
+    || m.startsWith('mai-image-')
+    || m.startsWith('nano-banana')
+    || m === 'banana2'
+  )
+}
+
+function isMaiImageModel(model: string): boolean {
+  return String(model || '').toLowerCase().startsWith('mai-image-')
 }
 
 export class OpenAIImageAdapter implements ImageProviderAdapter {
@@ -27,8 +37,8 @@ export class OpenAIImageAdapter implements ImageProviderAdapter {
     const model = record.model || config.model || 'gpt-image-2'
     const refs = this.parseReferenceImages(record.referenceImages)
 
-    if (isRealApiGptImageUrlRefs(model)) {
-      return this.buildGptImage25Request(config, model, record, refs)
+    if (isRealApiImageUrlRefs(model)) {
+      return this.buildRealApiUrlRefRequest(config, model, record, refs)
     }
 
     const isGptImage = model.startsWith('gpt-image-')
@@ -66,29 +76,32 @@ export class OpenAIImageAdapter implements ImageProviderAdapter {
     }
   }
 
-  /** Real-API gpt-image-2.5/2.6：generations + image_urls */
-  private buildGptImage25Request(
+  /** Real-API gpt/mai/banana：generations + image_urls */
+  private buildRealApiUrlRefRequest(
     config: AIConfig,
     model: string,
     record: ImageGenerationRecord,
     refs: string[],
   ): ProviderRequest {
-    const httpRefs = refs.filter((u) => /^https?:\/\//i.test(u))
+    const httpRefs = refs.filter((u) => /^https?:\/\//i.test(u) || /^data:image\//i.test(u))
     if (refs.length && !httpRefs.length) {
       throw new Error(
-        '该图片模型参考图须为公网 HTTP(S) URL。请配置 PUBLIC_BASE_URL，或改用已可公网访问的图片地址。',
+        '该图片模型参考图须为公网 HTTP(S) URL 或 data URI。请配置 PUBLIC_BASE_URL，或改用已可公网访问的图片地址。',
       )
     }
 
+    const mai = isMaiImageModel(model)
+    const size = this.normalizeGptImage25Size(record.size)
     const body: Record<string, unknown> = {
       model,
       prompt: record.prompt || '',
       n: 1,
-      size: this.normalizeGptImage25Size(record.size),
+      // mai-image 不支持 auto，未知尺寸回落 1:1
+      size: mai && size === 'auto' ? '1:1' : size,
       resolution: '1K',
-      quality: 'high',
     }
-    if (httpRefs.length) body.image_urls = httpRefs.slice(0, 16)
+    if (!mai) body.quality = 'high'
+    if (httpRefs.length) body.image_urls = httpRefs.slice(0, mai ? 5 : 16)
 
     return {
       url: joinProviderUrl(config.baseUrl, '/v1', '/images/generations'),

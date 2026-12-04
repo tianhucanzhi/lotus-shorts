@@ -3385,14 +3385,18 @@ const lockedVideoConfigId = computed(() => episode.value?.video_config_id || epi
 const RESOLUTION_TIERS = {
   volcengine: ['480p', '720p'],
   minimax: ['720p', '1080p'],
+  minimaxLite: ['480p', '720p'],
   aliyun: ['480p', '720p', '1080p'],
+  grok: ['480p', '720p', '1080p'],
   // openai 兼容网关（Real-API）按模型再细分，见 resolveVideoResolutionProfile
   openai: ['480p', '720p'],
 }
 const RESOLUTION_DISPLAY = {
   volcengine: { '480p': '480p', '720p': '720p', '1080p': '720p' },
   minimax: { '480p': '768P', '720p': '768P', '1080p': '2K' },
+  minimaxLite: { '480p': '480P', '720p': '768P', '1080p': '768P' },
   aliyun: { '480p': '480P', '720p': '720P', '1080p': '1080P' },
+  grok: { '480p': '480p', '720p': '720p', '1080p': '1080p' },
   openai: { '480p': '480p', '720p': '720p', '1080p': '720p' },
 }
 /** Real-API / openai provider 时按模型推断档位配置键 */
@@ -3400,7 +3404,9 @@ function resolveVideoResolutionProfile(provider, model) {
   const p = String(provider || '').toLowerCase()
   const m = String(model || '').toLowerCase()
   if (p === 'openai' || p === 'real-api') {
+    if (m.includes('minimax-h3-lite')) return 'minimaxLite'
     if (m.includes('minimax-h3') || m === 'minimax-h3') return 'minimax'
+    if (m.includes('grok-imagine-video')) return 'grok'
     if (m.startsWith('wan3') || m.includes('wan-3') || m.includes('wan3.0')) return 'aliyun'
     return 'volcengine' // seedance 2.5 等默认 480/720
   }
@@ -5303,7 +5309,8 @@ onMounted(async () => {
   await refresh()
   loadConfigs()
   syncExtractStatus()
-  void ensureRealApiPrices()
+  // 进页强制刷新价格表，避免缓存早于大厅上新模型（如 H3-Lite / Grok）
+  void ensureRealApiPrices(true)
 })
 
 // ===== 应用内引导（工作台）：沿左侧进度栏走 6 步流水线 =====

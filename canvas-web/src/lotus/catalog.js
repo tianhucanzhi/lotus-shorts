@@ -95,9 +95,15 @@ function chatModel(name, factory, configProvider) {
   }, name, configProvider)
 }
 
-/** Real-API gpt-image-2.5/2.6：图生图走 generations + image_urls（非 edits） */
+/** Real-API gpt-image-2.5/2.6 / mai-image / nano-banana：图生图走 generations + image_urls（非 edits） */
 function isGptImageUrlRefModel(name) {
-  return /^gpt-image-2\.(5|6)/i.test(String(name || ''))
+  const m = String(name || '').toLowerCase()
+  return (
+    /^gpt-image-2\.(5|6)/i.test(m)
+    || m.startsWith('mai-image-')
+    || m.startsWith('nano-banana')
+    || m === 'banana2'
+  )
 }
 
 /** 官方 gpt-image 系：文生 generations，图生 edits */

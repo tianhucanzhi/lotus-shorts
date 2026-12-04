@@ -241,8 +241,14 @@ async function processTask(id: number, config: AIConfig) {
     if (type === 'image') {
       const adapter = getImageAdapter(config.provider)
       const imageModel = record.model || config.model || ''
-      // gpt-image-2.5/2.6（Real-API）要求 image_urls 为公网 URL；无 PUBLIC_BASE_URL 时经网关 OSS 中转
-      const usePublicImageRefs = config.provider.toLowerCase() === 'openai' && /^gpt-image-2\.(5|6)/i.test(imageModel)
+      // Real-API 图生图（gpt-image-2.5/2.6、mai-image、nano-banana）参考图优先公网 URL；无 PUBLIC_BASE_URL 时经网关 OSS 中转
+      const imageModelKey = String(imageModel || '').toLowerCase()
+      const usePublicImageRefs = config.provider.toLowerCase() === 'openai' && (
+        /^gpt-image-2\.(5|6)/i.test(imageModelKey)
+        || imageModelKey.startsWith('mai-image-')
+        || imageModelKey.startsWith('nano-banana')
+        || imageModelKey === 'banana2'
+      )
       const resolvedReferenceImages = usePublicImageRefs
         ? await resolveGatewayPublicUrls(params.referenceImages, 'file', config.baseUrl)
         : await normalizeReferenceImages(params.referenceImages)

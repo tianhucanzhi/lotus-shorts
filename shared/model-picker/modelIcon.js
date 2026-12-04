@@ -20,6 +20,7 @@ export const PROVIDER_ICON_FILES = {
   vidu: 'vidu-color.png',
   ollama: 'ollama.png',
   midjourney: 'midjourney.png',
+  microsoft: 'microsoft-color.png',
 }
 
 export const FACTORY_LABELS = {
@@ -39,6 +40,7 @@ export const FACTORY_LABELS = {
   ollama: 'Ollama',
   midjourney: 'Midjourney',
   aliyun: 'Qwen',
+  microsoft: 'Microsoft',
 }
 
 /** 模型名 → 厂商（openai 兼容网关时按模型名展示真实厂商） */
@@ -46,6 +48,7 @@ const MODEL_PROVIDER_HINTS = [
   [/deepseek/i, 'deepseek'],
   [/claude/i, 'claude'],
   [/gemini|banana/i, 'gemini'],
+  [/mai-image|^mai[\d.-]/i, 'microsoft'],
   [/kimi|moonshot/i, 'moonshot'],
   [/qwen|^wan[\d.-]|\/wan-|alibaba\/wan/i, 'qwen'],
   [/glm|zhipu|chatglm/i, 'zhipu'],

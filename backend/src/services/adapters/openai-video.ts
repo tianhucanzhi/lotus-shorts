@@ -3,7 +3,7 @@
  * 创建: POST /v1/videos/generations/jobs -> { job_id }
  * 轮询: GET  /v1/videos/generations/jobs/{job_id} -> status + data[].url
  *
- * 统一入口覆盖 Seedance 2.5 / MiniMax-H3 / Wan 3.0 等模型，按 model 做分辨率与参考字段归一。
+ * 统一入口覆盖 Seedance 2.5 / MiniMax-H3(-Lite) / Wan 3.0 / Grok Imagine 等，按 model 做分辨率与参考字段归一。
  */
 import type {
   VideoProviderAdapter,
@@ -25,12 +25,18 @@ function parseUrlArray(raw?: string | null): string[] {
   }
 }
 
-function modelFamily(model: string): 'seedance' | 'minimax' | 'wan' | 'other' {
+function modelFamily(model: string): 'seedance' | 'minimax' | 'minimax-lite' | 'wan' | 'grok' | 'other' {
   const m = model.toLowerCase()
   if (m.includes('seedance') || m.startsWith('doubao-seedance')) return 'seedance'
+  if (m.includes('minimax-h3-lite') || m === 'minimax-h3-lite') return 'minimax-lite'
   if (m.includes('minimax-h3') || m === 'minimax-h3') return 'minimax'
   if (m.startsWith('wan3') || m.includes('wan-3') || m.includes('wan3.0')) return 'wan'
+  if (m.includes('grok-imagine-video')) return 'grok'
   return 'other'
+}
+
+function isMinimaxFamily(family: ReturnType<typeof modelFamily>): boolean {
+  return family === 'minimax' || family === 'minimax-lite'
 }
 
 export class OpenAIVideoAdapter implements VideoProviderAdapter {
@@ -67,7 +73,7 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
     const hasFirstLast = !!(firstFrame || lastFrame)
     const hasMultiRef = !!(refImages.length || refVideos.length || refAudios.length || fileUrl || linkUrl)
 
-    if (family === 'minimax' && hasFirstLast && hasMultiRef) {
+    if (isMinimaxFamily(family) && hasFirstLast && hasMultiRef) {
       throw new Error('MiniMax-H3 图生字段与多模态参考字段不能同时使用')
     }
 
@@ -75,31 +81,44 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
       const roles: Array<{ url: string; role: string }> = []
       if (firstFrame) roles.push({ url: firstFrame, role: 'first_frame' })
       if (lastFrame) roles.push({ url: lastFrame, role: 'last_frame' })
-      if (family === 'minimax') {
+      if (isMinimaxFamily(family)) {
         if (firstFrame) body.first_frame_image = firstFrame
         if (lastFrame) body.last_frame_image = lastFrame
+      } else if (family === 'grok') {
+        // Grok 仅支持参考图列表，首帧并入 image_urls
+        const urls = [firstFrame, lastFrame, ...refImages].filter(Boolean)
+        if (urls.length) body.image_urls = [...new Set(urls)]
+        const ratio = (record.aspectRatio || '').trim() || '16:9'
+        body.aspect_ratio = ratio === 'adaptive' ? '16:9' : ratio
       } else {
         body.image_with_roles = roles
         body.size = 'adaptive'
       }
     } else if (hasMultiRef) {
       if (refImages.length) body.image_urls = refImages
-      if (refVideos.length) body.video_urls = refVideos
-      if (refAudios.length) body.audio_urls = refAudios
-      if (fileUrl) body.file_url = fileUrl
-      if (linkUrl) body.link_url = linkUrl
+      if (refVideos.length && family !== 'grok') body.video_urls = refVideos
+      if (refAudios.length && family !== 'grok') body.audio_urls = refAudios
+      if (fileUrl && family !== 'grok') body.file_url = fileUrl
+      if (linkUrl && family !== 'grok') body.link_url = linkUrl
       if (family === 'wan' && (refImages.length || refVideos.length || refAudios.length || fileUrl || linkUrl)) {
         body.generation_type = 'reference'
       }
       const ratio = (record.aspectRatio || '').trim()
-      body.size = ratio || 'adaptive'
-      if (family === 'minimax' && ratio) body.aspect_ratio = ratio
+      if (family === 'grok') {
+        body.aspect_ratio = (ratio && ratio !== 'adaptive') ? ratio : '16:9'
+      } else {
+        body.size = ratio || 'adaptive'
+        if (isMinimaxFamily(family) && ratio) body.aspect_ratio = ratio
+      }
     } else {
       // 文生视频
       const ratio = (record.aspectRatio || '').trim() || '16:9'
-      body.size = ratio === 'adaptive' ? '16:9' : ratio
-      if (family === 'minimax') {
-        body.aspect_ratio = body.size
+      const normalizedRatio = ratio === 'adaptive' ? '16:9' : ratio
+      if (family === 'grok') {
+        body.aspect_ratio = normalizedRatio
+      } else {
+        body.size = normalizedRatio
+        if (isMinimaxFamily(family)) body.aspect_ratio = normalizedRatio
       }
     }
 
@@ -164,9 +183,10 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
   private normalizeDuration(family: ReturnType<typeof modelFamily>, duration?: number | null): number {
     const parsed = Math.round(Number(duration ?? 5))
     if (!Number.isFinite(parsed) || parsed === -1) {
-      return family === 'wan' ? -1 : 5
+      return family === 'wan' ? -1 : (family === 'grok' ? 8 : 5)
     }
-    if (family === 'minimax') return Math.min(15, Math.max(4, parsed))
+    if (isMinimaxFamily(family)) return Math.min(15, Math.max(4, parsed))
+    if (family === 'grok') return Math.min(15, Math.max(1, parsed))
     if (family === 'wan') return Math.min(30, Math.max(2, parsed))
     // seedance / other: 4~30
     return Math.min(30, Math.max(4, parsed))
@@ -178,10 +198,13 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
       if (r === '1080p' || r === '2k') return '2K'
       return '768P'
     }
-    if (family === 'wan') {
-      if (r === '480p') return '480P'
-      if (r === '1080p') return '1080P'
-      return '720P'
+    if (family === 'minimax-lite') {
+      return r === '480p' ? '480P' : '768P'
+    }
+    if (family === 'wan' || family === 'grok') {
+      if (r === '480p') return family === 'grok' ? '480p' : '480P'
+      if (r === '1080p') return family === 'grok' ? '1080p' : '1080P'
+      return family === 'grok' ? '720p' : '720P'
     }
     // seedance 2.5: 仅 480p / 720p
     return r === '480p' ? '480p' : '720p'
