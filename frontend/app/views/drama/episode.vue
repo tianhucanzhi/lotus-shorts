@@ -1272,7 +1272,7 @@
         </aside>
       </div>
 
-      <div v-if="assetDetail.open && assetDetail.item" class="overlay asset-detail-overlay" @click.self="closeAssetDetail">
+      <div v-if="assetDetail.open && assetDetail.item" class="overlay asset-detail-overlay">
         <section
           class="dialog asset-detail-dialog"
           role="dialog"
@@ -1288,7 +1288,7 @@
               <span class="tag" v-if="assetDetail.type === 'character'">{{ assetDetail.item.role || t('common.role') }}</span>
               <span class="tag" v-else-if="assetDetail.type === 'prop'">{{ assetDetail.item.type || t('common.prop') }}</span>
               <span class="tag" v-else>{{ assetDetail.item.time || t('episode.asset.noTime') }}</span>
-              <button class="btn btn-ghost btn-icon" @click="closeAssetDetail">
+              <button type="button" class="btn btn-ghost btn-icon" :aria-label="t('common.close')" @click="closeAssetDetail">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -1750,11 +1750,11 @@
         </div>
       </div>
 
-      <div v-if="assetCreate.open" class="overlay" @click.self="assetCreate.open = false">
+      <div v-if="assetCreate.open" class="overlay">
         <div class="dialog asset-create-dialog">
           <header class="dialog-head">
             <h2 class="dialog-title">{{ t('episode.create.title', { type: assetCreateTypeLabel }) }}</h2>
-            <button class="btn btn-ghost btn-icon" @click="assetCreate.open = false">
+            <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="assetCreate.open = false">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </header>
@@ -1787,11 +1787,11 @@
         </div>
       </div>
 
-      <div v-if="customVariantDialog.open" class="overlay custom-variant-overlay" @click.self="closeCustomVariantDialog">
+      <div v-if="customVariantDialog.open" class="overlay custom-variant-overlay">
         <div class="dialog asset-create-dialog" role="dialog" aria-modal="true" :aria-label="t('episode.asset.variantsCustomTitle')">
           <header class="dialog-head">
             <h2 class="dialog-title">{{ t('episode.asset.variantsCustomTitle') }}</h2>
-            <button class="btn btn-ghost btn-icon" @click="closeCustomVariantDialog">
+            <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="closeCustomVariantDialog">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </header>
@@ -1825,11 +1825,11 @@
         </div>
       </div>
 
-      <div v-if="batchVideoConfirm.open" class="overlay" @click.self="batchVideoConfirm.open = false">
+      <div v-if="batchVideoConfirm.open" class="overlay">
         <div class="dialog batch-video-dialog">
           <header class="dialog-head">
             <h2 class="dialog-title">{{ t('episode.vid.confirmTitle') }}</h2>
-            <button class="btn btn-ghost btn-icon" @click="batchVideoConfirm.open = false">
+            <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="batchVideoConfirm.open = false">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </header>
@@ -1871,11 +1871,11 @@
         </div>
       </div>
 
-      <div v-if="batchImageBalance.open" class="overlay" @click.self="batchImageBalance.open = false">
+      <div v-if="batchImageBalance.open" class="overlay">
         <div class="dialog batch-video-dialog">
           <header class="dialog-head">
             <h2 class="dialog-title">{{ t('errors.balanceTitle') }}</h2>
-            <button class="btn btn-ghost btn-icon" @click="batchImageBalance.open = false">
+            <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="batchImageBalance.open = false">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </header>
@@ -1898,11 +1898,11 @@
         </div>
       </div>
 
-      <div v-if="regenConfirm.open" class="overlay" @click.self="answerRegenConfirm(false)">
+      <div v-if="regenConfirm.open" class="overlay">
         <div class="dialog batch-video-dialog">
           <header class="dialog-head">
             <h2 class="dialog-title">{{ t('episode.recovery.newGeneration') }}</h2>
-            <button class="btn btn-ghost btn-icon" @click="answerRegenConfirm(false)">
+            <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="answerRegenConfirm(false)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </header>
@@ -1933,11 +1933,11 @@
         @cancel="mergeDelete.open = false"
       />
 
-      <div v-if="breakdownPaceOpen" class="overlay" @click.self="breakdownPaceOpen = false">
+      <div v-if="breakdownPaceOpen" class="overlay">
         <div class="dialog batch-video-dialog">
           <header class="dialog-head">
             <h2 class="dialog-title">{{ t('episode.sb.paceTitle') }}</h2>
-            <button type="button" class="btn btn-ghost btn-icon" @click="breakdownPaceOpen = false">
+            <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="breakdownPaceOpen = false">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </header>
@@ -1947,6 +1947,10 @@
               <button type="button" class="pace-card" :class="{ on: breakdownPace === 'standard' }" @click="breakdownPace = 'standard'">
                 <strong>{{ t('episode.sb.paceStandard') }}</strong>
                 <span>{{ t('episode.sb.paceStandardDesc') }}</span>
+              </button>
+              <button type="button" class="pace-card" :class="{ on: breakdownPace === 'long' }" @click="breakdownPace = 'long'">
+                <strong>{{ t('episode.sb.paceLong') }}</strong>
+                <span>{{ t('episode.sb.paceLongDesc') }}</span>
               </button>
               <button type="button" class="pace-card" :class="{ on: breakdownPace === 'fast' }" @click="breakdownPace = 'fast'">
                 <strong>{{ t('episode.sb.paceFast') }}</strong>
@@ -4465,15 +4469,22 @@ function pollVideoPromptBatch(attempts = 240) {
   setTimeout(() => tick(attempts), 2500)
 }
 const breakdownPaceOpen = ref(false)
-const breakdownPace = ref('standard') // standard | fast
+const breakdownPace = ref('standard') // standard | fast | long
+/** 上次确认拆分用的节奏；重新拆分时默认带回，避免误用标准版缩短时长却沿用旧镜数 */
+const lastBreakdownPace = ref('standard')
 
 function doBreakdown() {
-  breakdownPace.value = 'standard'
+  breakdownPace.value = lastBreakdownPace.value || 'standard'
   breakdownPaceOpen.value = true
 }
 
-function confirmBreakdown() {
-  const pace = breakdownPace.value === 'fast' ? 'fast' : 'standard'
+async function confirmBreakdown() {
+  const pace = breakdownPace.value === 'fast'
+    ? 'fast'
+    : breakdownPace.value === 'long'
+      ? 'long'
+      : 'standard'
+  lastBreakdownPace.value = pace
   breakdownPaceOpen.value = false
   const charList = chars.value.length
     ? chars.value.map(c => `${c.name}(ID:${c.id})`).join('、')
@@ -4484,22 +4495,64 @@ function confirmBreakdown() {
   const propList = propItems.value.length
     ? propItems.value.map(p => `${p.name}(ID:${p.id})`).join('、')
     : '（当前集还没有道具）'
+  // 与页面字数统计一致：去空白后计字；据此算出本集硬预算，避免模型只认「公式」却拆爆
+  const charsNoSpace = scriptLen.value || String(scriptContent.value || '').replace(/\s/g, '').length
+  const targetSecRaw = pace === 'fast'
+    ? (charsNoSpace / 500) * 60 / 1.5
+    : (charsNoSpace / 500) * 60
+  const avgSegSec = pace === 'fast' ? 8 : pace === 'long' ? 25 : 12
+  const targetSec = Math.max(pace === 'fast' ? 24 : 36, Math.round(targetSecRaw))
+  const targetSegs = Math.max(pace === 'long' ? 2 : 3, Math.round(targetSec / avgSegSec))
+  const minSec = Math.max(1, Math.round(targetSec * 0.8))
+  const maxSec = Math.round(targetSec * 1.2)
+  const minSegs = Math.max(1, Math.round(targetSegs * 0.8))
+  const maxSegs = Math.max(targetSegs, Math.round(targetSegs * 1.2))
   const paceBlock = pace === 'fast'
     ? `节奏版本：快速版（相对标准版整体压缩约 1.5 倍时长）
-- 目标总时长 =（剧本字数 ÷ 500字/分钟）÷ 1.5
 - 每个段落时长 6-10 秒；过渡段 6-7 秒；叙事段 7-10 秒；爆点段 8-10 秒
-- 段落数 ≈ 目标总时长 ÷ 8 秒，允许 ±20%
 - 台词下限仍适用；优先压缩空镜与过渡，保留节拍与爆点信息密度`
-    : `节奏版本：标准版
-- 目标总时长 = 剧本字数 ÷ 500字/分钟
-- 每个段落时长 8-15 秒；过渡段 8-10 秒；叙事段 10-15 秒；爆点段 12-15 秒
-- 段落数 ≈ 目标总时长 ÷ 12 秒，允许 ±20%`
+    : pace === 'long'
+      ? `节奏版本：长镜版（总时长锚定同标准版，用更长段落减少分镜数）
+- 每个段落时长 20-30 秒；过渡段 20-22 秒；叙事段 22-28 秒；爆点段 25-30 秒
+- 特点：段落更少、场内更连贯、生成次数更少；需视频模型支持约 20–30 秒单次生成
+- 优先把同一场连续动作/揭示链收进一段，用【镜头N】内部切镜；仍禁止同一事件再拆第二段
+- 注意：长段重跑成本更高，脸部/身份漂移风险也更大，写 video_prompt 时更强调身份与服装锁定`
+      : `节奏版本：标准版
+- 每个段落时长 8-15 秒；过渡段 8-10 秒；叙事段 10-15 秒；爆点段 12-15 秒`
+  const oldCount = sbs.value.length
+  // 先物理清空旧分镜，再跑 Agent：否则 read_storyboard_context 会带上旧 6 镜正文，模型仍按长镜结构只改 duration
+  if (oldCount) {
+    try {
+      const toDelete = [...sbs.value]
+      for (const sb of toDelete) {
+        if (sb?.id != null) await storyboardAPI.del(sb.id)
+      }
+      sbs.value = []
+    } catch (e) {
+      toastError(e)
+      return
+    }
+  }
+  const rebreakBlock = oldCount
+    ? `【重新拆分 — 禁止沿用旧结构】
+- 旧分镜（原 ${oldCount} 个）已清空；必须从剧本按本次节奏版全新规划
+- 禁止沿用旧的段落数量/切分结构、只把 duration 改短或改长；旧镜数 ${oldCount} 不是目标
+- 调用 read_storyboard_context 时必须传 include_existing_storyboards: false`
+    : ''
 
   runAgent('storyboard_breaker', `请基于当前集剧本拆分分镜，并为每个分镜段落同时生成 video_prompt（视频生成提示词）。
 本次视频模型：${effectiveVideoModelLabel.value}，请按该模型的特性与时长限制生成 video_prompt。
 
 ${paceBlock}
 
+【本集硬预算 — 必须遵守，超出或不足均失败】
+- 剧本有效字数：${charsNoSpace}
+- 目标总时长：${targetSec} 秒；硬下限：${minSec} 秒；硬上限：${maxSec} 秒（所有段落 duration 之和）
+- 目标段落数：${targetSegs}；硬下限：${minSegs}；硬上限：${maxSegs}（shot_number 个数）
+- 禁止为同一事件再拆第二段：连续动作、同一揭示链、同一收束放进同一段落用【镜头N】承接
+- 保存前自检：若段落数不在 ${minSegs}～${maxSegs} 或总时长不在 ${minSec}～${maxSec}，必须先合并或拆分后再 save_storyboards
+- 第一步：read_storyboard_context({ include_existing_storyboards: false })
+${rebreakBlock ? `\n${rebreakBlock}\n` : ''}
 当前集已有角色：${charList}
 当前集已有场景：${sceneList}
 当前集已有道具：${propList}

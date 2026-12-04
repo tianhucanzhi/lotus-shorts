@@ -105,6 +105,9 @@ function showFriendlyDialog(kind: 'balance' | 'rateLimit'): void {
 /** 统一错误 toast；余额不足 / 限流改为友好弹框 */
 export function toastError(err: unknown, opts?: { fallback?: string; duration?: number }): void {
   const kind = classifyError(err)
+  const raw = messageOf(err).trim()
+  // 页面只展示友好文案；原始错误打到控制台，方便对照「操作失败」排查
+  if (raw) console.error('[toastError]', kind, raw, err)
   if (kind === 'balance' || kind === 'rateLimit') {
     showFriendlyDialog(kind)
     return

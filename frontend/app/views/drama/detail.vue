@@ -331,7 +331,7 @@
       </div>
 
       <!-- 素材详情 / 编辑对话框（与工作台资产卡片同款布局） -->
-      <div v-if="editDialog && editTarget" class="overlay mat-detail-overlay" @click.self="closeEdit">
+      <div v-if="editDialog && editTarget" class="overlay mat-detail-overlay">
         <section class="dialog mat-detail-dialog" :aria-label="t('detail.mat.dialogAria')">
           <header class="dialog-head mat-detail-head">
             <div class="mat-detail-title-block">
@@ -342,7 +342,7 @@
               <span v-if="editTarget.kindKey === 'character'" class="tag">{{ editTarget.role || t('common.role') }}</span>
               <span v-else-if="editTarget.kindKey === 'prop'" class="tag">{{ editTarget.type || t('common.prop') }}</span>
               <span v-else class="tag">{{ editTarget.time || t('episode.asset.noTime') }}</span>
-              <button class="btn btn-ghost btn-icon" @click="closeEdit">
+              <button type="button" class="btn btn-ghost btn-icon" :aria-label="t('common.close')" @click="closeEdit">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -583,11 +583,11 @@
         </section>
       </div>
 
-      <div v-if="customVariantDialog.open" class="overlay custom-variant-overlay" @click.self="closeCustomVariantDialog">
+      <div v-if="customVariantDialog.open" class="overlay custom-variant-overlay">
         <div class="dialog" role="dialog" aria-modal="true" :aria-label="t('episode.asset.variantsCustomTitle')" style="width:min(440px,92vw)">
           <header class="dialog-head">
             <h2 class="dialog-title">{{ t('episode.asset.variantsCustomTitle') }}</h2>
-            <button class="btn btn-ghost btn-icon" @click="closeCustomVariantDialog">
+            <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="closeCustomVariantDialog">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </header>
@@ -626,11 +626,11 @@
       </div>
     </div>
 
-    <div v-if="addDialog" class="overlay" @click.self="addDialog = false">
+    <div v-if="addDialog" class="overlay">
       <div class="dialog ep-dialog">
         <div class="dialog-head">
           <div class="dialog-title">{{ t('detail.epCreate.title') }}</div>
-          <button class="btn btn-icon btn-sm btn-ghost ml-auto dialog-close" @click="addDialog = false">
+          <button type="button" class="btn btn-icon btn-sm btn-ghost dialog-close" :aria-label="t('common.close')" @click="addDialog = false">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>

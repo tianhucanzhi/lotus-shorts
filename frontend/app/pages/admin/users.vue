@@ -70,9 +70,14 @@
       </table>
     </div>
 
-    <div v-if="showCreate" class="overlay" @click.self="showCreate = false">
+    <div v-if="showCreate" class="overlay">
       <form class="dialog" @submit.prevent="createUser">
-        <h2>{{ t('admin.createUser') }}</h2>
+        <div class="dialog-head">
+          <h2 class="dialog-title">{{ t('admin.createUser') }}</h2>
+          <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="showCreate = false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
         <label class="field"><span>{{ t('admin.username') }}</span><input v-model.trim="createForm.username" class="input" required maxlength="32" /></label>
         <label class="field"><span>{{ t('admin.password') }}</span><input v-model="createForm.password" class="input" type="password" required minlength="6" /></label>
         <label class="field"><span>{{ t('admin.displayName') }}</span><input v-model.trim="createForm.display_name" class="input" maxlength="32" /></label>
@@ -97,9 +102,14 @@
       </form>
     </div>
 
-    <div v-if="passwordFor" class="overlay" @click.self="passwordFor = null">
+    <div v-if="passwordFor" class="overlay">
       <form class="dialog" @submit.prevent="resetPassword">
-        <h2>{{ t('admin.resetPassword') }} · {{ passwordFor.username }}</h2>
+        <div class="dialog-head">
+          <h2 class="dialog-title">{{ t('admin.resetPassword') }} · {{ passwordFor.username }}</h2>
+          <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="passwordFor = null">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
         <label class="field"><span>{{ t('admin.newPassword') }}</span><input v-model="newPassword" class="input" type="password" required minlength="6" /></label>
         <div class="dialog-actions">
           <button type="button" class="btn" @click="passwordFor = null">{{ t('common.cancel') }}</button>
@@ -108,9 +118,14 @@
       </form>
     </div>
 
-    <div v-if="menusFor" class="overlay" @click.self="menusFor = null">
+    <div v-if="menusFor" class="overlay">
       <form class="dialog" @submit.prevent="saveMenus">
-        <h2>{{ t('admin.assignMenus') }} · {{ menusFor.username }}</h2>
+        <div class="dialog-head">
+          <h2 class="dialog-title">{{ t('admin.assignMenus') }} · {{ menusFor.username }}</h2>
+          <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="menusFor = null">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
         <p class="hint">{{ t('admin.assignMenusHint') }}</p>
         <label v-for="key in MENU_KEYS" :key="key" class="check">
           <input v-model="menuDraft" type="checkbox" :value="key" />

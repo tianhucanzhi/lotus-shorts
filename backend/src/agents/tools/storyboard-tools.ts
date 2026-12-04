@@ -89,19 +89,56 @@ function requireIds(context: ToolContext): { episodeId: number; dramaId: number 
   return { episodeId, dramaId }
 }
 
+function buildPaceBudget(targetSec: number, targetSegs: number, segmentSeconds: string, extra?: Record<string, unknown>) {
+  const minSegs = Math.max(1, Math.round(targetSegs * 0.8))
+  const maxSegs = Math.max(targetSegs, Math.round(targetSegs * 1.2))
+  return {
+    target_total_seconds: targetSec,
+    min_total_seconds: Math.max(1, Math.round(targetSec * 0.8)),
+    max_total_seconds: Math.round(targetSec * 1.2),
+    target_segment_count: targetSegs,
+    min_segment_count: minSegs,
+    max_segment_count: maxSegs,
+    segment_seconds: segmentSeconds,
+    ...extra,
+  }
+}
+
 const readStoryboardContext = createTool({
   id: 'read_storyboard_context',
-  description: 'Read the screenplay, characters, scenes, and props for storyboard breakdown.',
-  inputSchema: z.object({}),
-  execute: async (_input, context) => {
+  description: 'Read the screenplay, characters, scenes, and props for storyboard breakdown. For full-episode rebreak, pass include_existing_storyboards: false so old shot structure cannot be copied.',
+  inputSchema: z.object({
+    // 全量重拆时必须 false：不返回旧分镜正文，避免模型沿用旧镜数只改时长
+    // 提示词补全/增量修改保持默认 true（或省略）以读取已有分镜 description
+    include_existing_storyboards: z.boolean().optional(),
+  }),
+  execute: async (input, context) => {
     const ids = requireIds(context)
     if ('error' in ids) return ids
     const { episodeId, dramaId } = ids
+    const includeExisting = input?.include_existing_storyboards !== false
     const [ep] = await db.select().from(schema.episodes)
       .where(eq(schema.episodes.id, episodeId))
     if (!ep) return { error: 'Episode not found' }
     const script = ep.scriptContent || ep.content
     if (!script) return { error: 'Episode has no script' }
+
+    // 与前端拆镜预算一致：去空白计字；返回具体秒数/镜数，供模型在读上下文时锚定
+    const scriptChars = String(script).replace(/\s/g, '').length
+    const targetSecStandard = Math.max(36, Math.round((scriptChars / 500) * 60))
+    const targetSegsStandard = Math.max(3, Math.round(targetSecStandard / 12))
+    const targetSecFast = Math.max(24, Math.round(targetSecStandard / 1.5))
+    const targetSegsFast = Math.max(3, Math.round(targetSecFast / 8))
+    const targetSegsLong = Math.max(2, Math.round(targetSecStandard / 25))
+    const pacingBudget = {
+      script_chars: scriptChars,
+      standard: buildPaceBudget(targetSecStandard, targetSegsStandard, '8-15'),
+      fast: buildPaceBudget(targetSecFast, targetSegsFast, '6-10'),
+      long: buildPaceBudget(targetSecStandard, targetSegsLong, '20-30', {
+        note: '总时长同标准版；单段更长、段落更少；需模型支持约20-30秒生成',
+      }),
+      rule: '必须遵守用户消息中的节奏版本对应预算；段落数与总时长须落在 min_*～max_*；禁止为同一事件再拆第二段；全量重拆勿参考旧镜数',
+    }
 
     const charLinks = await db.select().from(schema.episodeCharacters)
       .where(eq(schema.episodeCharacters.episodeId, episodeId))
@@ -161,9 +198,12 @@ const readStoryboardContext = createTool({
         image_url: p.imageUrl || '',
       }))
 
-    const existingStoryboardPayload = await Promise.all(existingStoryboards
-      .filter(sb => !sb.deletedAt)
-      .map(async (sb) => {
+    const existingAlive = existingStoryboards.filter(sb => !sb.deletedAt)
+    const existingCount = existingAlive.length
+    // 全量重拆：只返回数量提醒，不返回旧正文，避免模型抄旧镜数/结构
+    const existingStoryboardPayload = (!includeExisting || !existingCount)
+      ? []
+      : await Promise.all(existingAlive.map(async (sb) => {
         const links = await db.select().from(schema.storyboardCharacters)
           .where(eq(schema.storyboardCharacters.storyboardId, sb.id))
         const sbPropLinks = await db.select().from(schema.storyboardProps)
@@ -191,9 +231,19 @@ const readStoryboardContext = createTool({
         description: ep.description || '',
       },
       script,
+      pacing_budget: pacingBudget,
       characters,
       scenes,
       props,
+      existing_storyboard_count: existingCount,
+      // 全量重拆时勿把旧镜数当目标；仅在用户明确要求增量修改时参考下方列表
+      existing_storyboards_note: !includeExisting
+        ? (existingCount
+          ? `本集曾有 ${existingCount} 个旧分镜，正文已按全量重拆隐藏。必须按 pacing_budget 与用户消息节奏版重新规划；旧镜数 ${existingCount} 不是目标；首次 save 带 replace_existing: true。`
+          : '无旧分镜正文。按 pacing_budget 与用户消息节奏版从剧本全新规划。')
+        : (existingCount
+          ? `已有 ${existingCount} 个分镜（详情见 existing_storyboards）。全量重拆时勿沿用旧切分，请改传 include_existing_storyboards: false。`
+          : ''),
       existing_storyboards: existingStoryboardPayload,
     }
     logTaskSuccess('StoryboardTool', 'read-context', {
@@ -202,8 +252,12 @@ const readStoryboardContext = createTool({
       characters: characters.length,
       scenes: scenes.length,
       props: props.length,
-      existingStoryboards: payload.existing_storyboards.length,
+      existingStoryboards: existingCount,
+      includeExisting,
+      returnedExistingDetails: existingStoryboardPayload.length,
       scriptLength: script.length,
+      scriptChars,
+      pacingBudget,
     })
     return payload
   },

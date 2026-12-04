@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="notice.open" class="overlay" @click.self="closeErrorNotice()">
+    <div v-if="notice.open" class="overlay">
       <div
         class="dialog notice-dialog"
         role="alertdialog"
@@ -8,6 +8,9 @@
         :aria-labelledby="titleId"
         :aria-describedby="descId"
       >
+        <button type="button" class="btn btn-ghost btn-icon dialog-close notice-close" :aria-label="t('common.close')" @click="closeErrorNotice()">
+          <X :size="14" :stroke-width="2" />
+        </button>
         <div class="notice-icon" :class="notice.kind">
           <Wallet v-if="notice.kind === 'balance'" :size="22" :stroke-width="1.8" />
           <Timer v-else-if="notice.kind === 'rateLimit'" :size="22" :stroke-width="1.8" />
@@ -34,7 +37,7 @@
 </template>
 
 <script setup>
-import { Info, Timer, Wallet } from 'lucide-vue-next'
+import { Info, Timer, Wallet, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import {
   closeErrorNotice,
@@ -63,11 +66,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 <style scoped>
 .notice-dialog {
+  position: relative;
   width: 420px;
   max-width: calc(100vw - 48px);
   padding: 28px 24px 20px;
   align-items: center;
   text-align: center;
+}
+.notice-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  margin-left: 0;
 }
 .notice-icon {
   width: 52px;

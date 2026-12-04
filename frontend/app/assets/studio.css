@@ -436,6 +436,13 @@ select.input { appearance: auto; cursor: pointer; padding-right: 14px; }
   border-bottom: 1px solid var(--border);
 }
 .dialog-title { font-size: 17px; font-weight: 700; }
+/* 表单弹框右上角关闭：点遮罩不关，只靠此按钮 / 取消 / Esc */
+.dialog-close {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.dialog-close:hover { color: var(--text-0); }
 .dialog-body { padding: var(--sp-6); overflow-y: auto; }
 .dialog-foot {
   display: flex;

@@ -1,7 +1,10 @@
 <template>
   <Teleport to="body">
-    <div v-if="open" class="overlay" @click.self="emit('cancel')">
+    <div v-if="open" class="overlay">
       <div class="dialog confirm-dialog" role="alertdialog" aria-modal="true" :aria-label="effectiveTitle">
+        <button type="button" class="btn btn-ghost btn-icon dialog-close confirm-close" :aria-label="t('common.close')" :disabled="loading" @click="emit('cancel')">
+          <X :size="14" :stroke-width="2" />
+        </button>
         <div class="confirm-icon">
           <Trash2 :size="20" :stroke-width="1.8" />
         </div>
@@ -20,7 +23,7 @@
 </template>
 
 <script setup>
-import { Trash2, Loader2 } from 'lucide-vue-next'
+import { Trash2, Loader2, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -56,11 +59,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 <style scoped>
 .confirm-dialog {
+  position: relative;
   width: 400px;
   max-width: calc(100vw - 48px);
   padding: 28px 24px 20px;
   align-items: center;
   text-align: center;
+}
+.confirm-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  margin-left: 0;
 }
 .confirm-icon {
   width: 52px;

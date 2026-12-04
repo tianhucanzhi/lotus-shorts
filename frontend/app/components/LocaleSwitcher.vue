@@ -5,9 +5,9 @@
         type="button"
         class="locale-trigger"
         :aria-label="t('components.localeSwitcher.label')"
+        :title="currentLabel"
       >
         <Languages :size="15" :stroke-width="1.8" />
-        <span class="locale-current">{{ currentLabel }}</span>
       </button>
     </template>
 
@@ -42,13 +42,17 @@ function select(l) {
 
 <style scoped>
 .locale-trigger {
-  display: flex; align-items: center; gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: none; border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
   background: transparent;
-  font-size: 13px; font-weight: 600;
-  color: var(--text-2); cursor: pointer;
+  color: var(--text-2);
+  cursor: pointer;
   transition: all 0.18s var(--ease-out);
   line-height: 1;
 }
@@ -57,5 +61,4 @@ function select(l) {
   outline: none;
   box-shadow: 0 0 0 3.5px var(--button-focus);
 }
-.locale-current { max-width: 88px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 </style>

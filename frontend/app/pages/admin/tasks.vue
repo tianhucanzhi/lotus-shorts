@@ -63,9 +63,14 @@
       </table>
     </div>
 
-    <div v-if="detail" class="overlay" @click.self="detail = null">
+    <div v-if="detail" class="overlay">
       <div class="dialog wide">
-        <h2>{{ t('admin.taskDetail') }} #{{ detail.id }}</h2>
+        <div class="dialog-head">
+          <h2 class="dialog-title">{{ t('admin.taskDetail') }} #{{ detail.id }}</h2>
+          <button type="button" class="btn btn-ghost btn-icon dialog-close" :aria-label="t('common.close')" @click="detail = null">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
         <dl class="detail">
           <div><dt>{{ t('admin.type') }}</dt><dd>{{ detail.type }}</dd></div>
           <div><dt>{{ t('admin.status') }}</dt><dd>{{ detail.status }} / {{ detail.stage || '—' }}</dd></div>

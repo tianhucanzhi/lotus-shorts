@@ -1,7 +1,10 @@
 <template>
   <Teleport to="body">
-    <div v-if="open" class="overlay" @click.self="emit('cancel')">
+    <div v-if="open" class="overlay">
       <div class="dialog lang-switch-dialog" role="alertdialog" aria-modal="true" :aria-label="title">
+        <button type="button" class="btn btn-ghost btn-icon dialog-close lang-switch-close" :aria-label="t('common.close')" @click="emit('cancel')">
+          <X :size="14" :stroke-width="2" />
+        </button>
         <div class="confirm-icon lang-switch-icon">
           <Languages :size="20" :stroke-width="1.8" />
         </div>
@@ -24,7 +27,7 @@
 </template>
 
 <script setup>
-import { Languages } from 'lucide-vue-next'
+import { Languages, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -41,11 +44,18 @@ const emit = defineEmits(['confirm', 'cancel'])
 <style scoped>
 /* 与 ConfirmDialog 同构的居中弹窗（其为 scoped 样式，这里自带全套） */
 .lang-switch-dialog {
+  position: relative;
   width: 420px;
   max-width: calc(100vw - 48px);
   padding: 28px 24px 20px;
   align-items: center;
   text-align: center;
+}
+.lang-switch-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  margin-left: 0;
 }
 .confirm-icon {
   width: 52px;

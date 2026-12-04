@@ -12,11 +12,11 @@
       <span v-if="!showIconOnly">{{ t('layout.contact.label') }}</span>
     </button>
 
-    <div v-if="open" class="overlay contact-overlay" @click.self="open = false">
+    <div v-if="open" class="overlay contact-overlay">
       <div class="dialog contact-dialog" role="dialog" aria-modal="true" :aria-label="t('layout.contact.label')">
         <div class="dialog-head">
           <h2 class="dialog-title contact-title"><MessageCircle :size="16" :stroke-width="1.8" />{{ t('layout.contact.label') }}</h2>
-          <button type="button" class="btn btn-icon contact-close" :aria-label="t('common.close')" @click="open = false">
+          <button type="button" class="btn btn-icon dialog-close contact-close" :aria-label="t('common.close')" @click="open = false">
             <X :size="16" />
           </button>
         </div>

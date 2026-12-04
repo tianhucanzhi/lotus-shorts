@@ -154,8 +154,8 @@
       <button v-if="!dramas.length" class="btn btn-primary" @click="openCreate">{{ t('index.create') }}</button>
     </div>
 
-    <div v-if="showProjectDialog" class="overlay" @click.self="!coverBusy && closeProjectDialog()">
-      <div class="dialog create-dialog">
+    <div v-if="showProjectDialog" class="overlay">
+      <div class="dialog create-dialog" role="dialog" aria-modal="true">
         <div class="dialog-head">
           <div class="modal-icon">
             <svg v-if="isEditing" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -170,6 +170,15 @@
             <h2 class="dialog-title">{{ isEditing ? t('index.editDialog.title') : t('index.createDialog.title') }}</h2>
             <p class="dialog-desc">{{ isEditing ? t('index.editDialog.desc') : t('index.createDialog.desc') }}</p>
           </div>
+          <button
+            type="button"
+            class="btn btn-ghost btn-icon dialog-close"
+            :aria-label="t('common.close')"
+            :disabled="coverBusy"
+            @click="closeProjectDialog"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
         <form @submit.prevent="saveProject" class="dialog-form">
           <div class="dialog-body">
