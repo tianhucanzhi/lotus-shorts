@@ -1082,8 +1082,6 @@ const REAL_API_VIDEO_MODELS = [
   'MiniMax-H3-Lite',
   'MiniMax-H3',
   'kling-v4',
-  'viduq4-preview',
-  'pixverse-v6',
 ]
 const providerPresets = {
   text: {

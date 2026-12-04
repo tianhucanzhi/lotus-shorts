@@ -341,7 +341,7 @@ export const sqliteSchemaStatements = [
 export const stylePresetSeeds = [
   {
     name: '真人古装', value: 'live-guzhuang', sortOrder: 1,
-    prompt: 'ultra-realistic cinematic Chinese costume drama live-action look, period historical film photography, authentic traditional Chinese hanfu and ancient court attire with intricate embroidery silk textures and jade accessories, natural Asian skin tones with realistic pores and fabric weave detail, true human anatomy and proportions, shallow depth of field with creamy bokeh, soft natural daylight or candlelit palace ambience, subtle film grain, 35mm and anamorphic cinematic framing, elegant muted jewel-tone period color grading, detailed palace garden mountain and historical architecture environments, consistent actor appearance and costume continuity across shots, avoid cartoon or anime features, avoid 3D render look, avoid illustration style, avoid modern clothing and props, avoid plastic waxy skin, avoid over-smoothing beauty filter',
+    prompt: 'ultra-realistic cinematic Chinese costume drama live-action look, period historical film photography, authentic traditional Chinese hanfu and ancient court attire with intricate embroidery silk textures, natural Asian skin tones with realistic pores and fabric weave detail, true human anatomy and proportions, shallow depth of field with creamy bokeh, soft natural daylight or candlelit palace ambience, subtle film grain, 35mm and anamorphic cinematic framing, elegant muted jewel-tone period color grading, detailed palace garden mountain and historical architecture environments, consistent actor appearance and costume continuity across shots, avoid cartoon or anime features, avoid 3D render look, avoid illustration style, avoid modern clothing and props, avoid plastic waxy skin, avoid over-smoothing beauty filter',
     description: '真人古装影视质感，汉服宫装与历史场景写实成片',
   },
   {
@@ -396,6 +396,8 @@ export const stylePresetSeeds = [
  * 仅当库中行的 prompt 仍等于旧种子值（未被用户在设置页编辑过）才覆盖为新 prompt
  */
 const LEGACY_SEED_PROMPTS: Record<string, string | string[]> = {
+  // v1：含 jade accessories，易被视频模型当成必出玉佩
+  'live-guzhuang': 'ultra-realistic cinematic Chinese costume drama live-action look, period historical film photography, authentic traditional Chinese hanfu and ancient court attire with intricate embroidery silk textures and jade accessories, natural Asian skin tones with realistic pores and fabric weave detail, true human anatomy and proportions, shallow depth of field with creamy bokeh, soft natural daylight or candlelit palace ambience, subtle film grain, 35mm and anamorphic cinematic framing, elegant muted jewel-tone period color grading, detailed palace garden mountain and historical architecture environments, consistent actor appearance and costume continuity across shots, avoid cartoon or anime features, avoid 3D render look, avoid illustration style, avoid modern clothing and props, avoid plastic waxy skin, avoid over-smoothing beauty filter',
   '3d': [
     '3D CG animation style, game-engine quality render, semi-realistic stylized characters, refined facial features, detailed materials and textures, cinematic lighting, high detail',
     // v2：半写实 + SSS 容易漂成真脸
