@@ -1076,7 +1076,8 @@ const REAL_API_IMAGE_MODELS = [
 ]
 const REAL_API_VIDEO_MODELS = [
   'doubao-seedance-2.5',
-  'seedance-2-5-flash',
+  'seedance-2.5-flash',
+  'seedance-2.0-fast',
   'wan3.0-video',
   'grok-imagine-video-1.5',
   'MiniMax-H3-Lite',

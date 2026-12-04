@@ -25,14 +25,25 @@ function parseUrlArray(raw?: string | null): string[] {
   }
 }
 
-function modelFamily(model: string): 'seedance' | 'minimax' | 'minimax-lite' | 'wan' | 'grok' | 'other' {
+function modelFamily(model: string): 'seedance' | 'seedance20fast' | 'minimax' | 'minimax-lite' | 'wan' | 'grok' | 'other' {
   const m = model.toLowerCase()
+  // seedance-2.0-fast / seedance-2-0-fast：时长 4–15，与 2.5 的更长上限区分
+  if (
+    m === 'seedance-2.0-fast'
+    || m === 'seedance-2-0-fast'
+    || m.includes('seedance-2.0-fast')
+    || m.includes('seedance-2-0-fast')
+  ) return 'seedance20fast'
   if (m.includes('seedance') || m.startsWith('doubao-seedance')) return 'seedance'
   if (m.includes('minimax-h3-lite') || m === 'minimax-h3-lite') return 'minimax-lite'
   if (m.includes('minimax-h3') || m === 'minimax-h3') return 'minimax'
   if (m.startsWith('wan3') || m.includes('wan-3') || m.includes('wan3.0')) return 'wan'
   if (m.includes('grok-imagine-video')) return 'grok'
   return 'other'
+}
+
+function isSeedanceFamily(family: ReturnType<typeof modelFamily>): boolean {
+  return family === 'seedance' || family === 'seedance20fast'
 }
 
 function isMinimaxFamily(family: ReturnType<typeof modelFamily>): boolean {
@@ -185,10 +196,10 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
     if (!Number.isFinite(parsed) || parsed === -1) {
       return family === 'wan' ? -1 : (family === 'grok' ? 8 : 5)
     }
-    if (isMinimaxFamily(family)) return Math.min(15, Math.max(4, parsed))
+    if (isMinimaxFamily(family) || family === 'seedance20fast') return Math.min(15, Math.max(4, parsed))
     if (family === 'grok') return Math.min(15, Math.max(1, parsed))
     if (family === 'wan') return Math.min(30, Math.max(2, parsed))
-    // seedance / other: 4~30
+    // seedance 2.5 / other: 4~30
     return Math.min(30, Math.max(4, parsed))
   }
 
@@ -206,7 +217,10 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
       if (r === '1080p') return family === 'grok' ? '1080p' : '1080P'
       return family === 'grok' ? '720p' : '720P'
     }
-    // seedance 2.5: 仅 480p / 720p
+    // seedance 2.5 / 2.0-fast: 仅 480p / 720p
+    if (isSeedanceFamily(family) || family === 'other') {
+      return r === '480p' ? '480p' : '720p'
+    }
     return r === '480p' ? '480p' : '720p'
   }
 }
