@@ -3388,6 +3388,8 @@ const RESOLUTION_TIERS = {
   minimaxLite: ['480p', '720p'],
   aliyun: ['480p', '720p', '1080p'],
   grok: ['480p', '720p', '1080p'],
+  // gemini-omni：360p / 720p / 1080p（内部键仍用 480/720/1080）
+  geminiOmni: ['480p', '720p', '1080p'],
   // openai 兼容网关（Real-API）按模型再细分，见 resolveVideoResolutionProfile
   openai: ['480p', '720p'],
 }
@@ -3397,6 +3399,7 @@ const RESOLUTION_DISPLAY = {
   minimaxLite: { '480p': '480P', '720p': '768P', '1080p': '768P' },
   aliyun: { '480p': '480P', '720p': '720P', '1080p': '1080P' },
   grok: { '480p': '480p', '720p': '720p', '1080p': '1080p' },
+  geminiOmni: { '480p': '360p', '720p': '720p', '1080p': '1080p' },
   openai: { '480p': '480p', '720p': '720p', '1080p': '720p' },
 }
 /** Real-API / openai provider 时按模型推断档位配置键 */
@@ -3407,6 +3410,7 @@ function resolveVideoResolutionProfile(provider, model) {
     if (m.includes('minimax-h3-lite')) return 'minimaxLite'
     if (m.includes('minimax-h3') || m === 'minimax-h3') return 'minimax'
     if (m.includes('grok-imagine-video')) return 'grok'
+    if (m.includes('gemini-omni')) return 'geminiOmni'
     if (m.startsWith('wan3') || m.includes('wan-3') || m.includes('wan3.0')) return 'aliyun'
     return 'volcengine' // seedance 2.5 等默认 480/720
   }
@@ -3414,8 +3418,10 @@ function resolveVideoResolutionProfile(provider, model) {
 }
 const resolutionProvider = computed(() => {
   const cfg = selectedVideoConfig.value
-  const model = Array.isArray(cfg?.model) ? cfg.model[0] : (cfg?.model || '')
-  return resolveVideoResolutionProfile(cfg?.provider, model)
+  // 用当前选中的视频模型（不是配置列表首位），否则 gemini-omni 仍会按 Seedance 显示/理解成 480p
+  const selected = bareModelName(videoModel.value)
+  const fallback = Array.isArray(cfg?.model) ? cfg.model[0] : (cfg?.model || '')
+  return resolveVideoResolutionProfile(cfg?.provider, selected || fallback)
 })
 const resolutionOptions = computed(() => RESOLUTION_TIERS[resolutionProvider.value].map(key => ({
   key,

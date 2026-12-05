@@ -1079,6 +1079,7 @@ const REAL_API_VIDEO_MODELS = [
   'seedance-2.5-flash',
   'seedance-2.0-fast',
   'wan3.0-video',
+  'gemini-omni-1.2-flash',
   'grok-imagine-video-1.5',
   'MiniMax-H3-Lite',
   'MiniMax-H3',
