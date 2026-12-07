@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>莲花短剧 · 产品介绍</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --surface-base: #f6f2e8;
+      --surface-raised: #fffdf8;
+      --surface-muted: #ede6d6;
+      --surface-soft: #f3eee3;
+      --border: rgba(20, 17, 12, 0.12);
+      --border-strong: rgba(20, 17, 12, 0.2);
+      --text-0: #14110c;
+      --text-1: #3c362c;
+      --text-2: #5c5548;
+      --text-3: #7b7265;
+      --accent: #c45a48;
+      --accent-dark: #a33b2b;
+      --accent-bg: rgba(163, 59, 43, 0.1);
+      --accent-text: #a33b2b;
+      --gold: #b08a45;
+      --accent-gradient: linear-gradient(135deg, #c45a48 0%, #b08a45 100%);
+      --shadow: 0 1px 2px rgba(20, 17, 12, 0.04), 0 8px 24px rgba(20, 17, 12, 0.06);
+      --shadow-lg: 0 4px 14px rgba(20, 17, 12, 0.06), 0 16px 40px rgba(20, 17, 12, 0.1);
+      --radius: 14px;
+      --radius-xl: 20px;
+      --font-display: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+      --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: var(--font-body);
+      color: var(--text-0);
+      background:
+        radial-gradient(90% 60% at 100% 0%, rgba(163, 59, 43, 0.12), transparent 55%),
+        radial-gradient(70% 50% at 0% 100%, rgba(176, 138, 69, 0.1), transparent 50%),
+        var(--surface-base);
+      overflow: hidden;
+    }
+
+    .deck {
+      height: 100%;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 22px 14px;
+      gap: 12px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+    }
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--accent-text);
+    }
+    .brand-sub {
+      color: var(--text-3);
+      font-size: 12px;
+      margin-left: 2px;
+    }
+    .progress-wrap {
+      flex: 1;
+      max-width: 360px;
+      height: 4px;
+      background: rgba(20, 17, 12, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-gradient);
+      transition: width .35s ease;
+    }
+    .page-num {
+      color: var(--text-3);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      min-width: 64px;
+      text-align: right;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 0;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(255, 253, 248, 0.96), rgba(243, 238, 227, 0.94));
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 28px 32px;
+      display: none;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    .slide.active {
+      display: grid;
+      opacity: 1;
+      transform: none;
+      animation: enter .38s ease;
+    }
+    @keyframes enter {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .kicker {
+      color: var(--accent-text);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(34px, 4.2vw, 52px);
+      line-height: 1.18;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+      color: var(--text-0);
+    }
+    h2 {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 3.2vw, 40px);
+      line-height: 1.22;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+      color: var(--text-0);
+    }
+    .lead {
+      color: var(--text-2);
+      font-size: 16px;
+      line-height: 1.7;
+      max-width: 46ch;
+    }
+    .bullets {
+      margin-top: 18px;
+      display: grid;
+      gap: 10px;
+      list-style: none;
+    }
+    .bullets li {
+      display: grid;
+      grid-template-columns: 18px 1fr;
+      gap: 10px;
+      color: var(--text-1);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    .bullets li::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      margin-top: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-bg);
+    }
+
+    .shot {
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      box-shadow: var(--shadow);
+      align-self: stretch;
+      min-height: 0;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 8px;
+    }
+    .shot img {
+      display: block;
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(20, 17, 12, 0.08);
+    }
+
+    .layout-hero,
+    .layout-feature,
+    .layout-feature.reverse {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+    .layout-feature.reverse .copy { order: 0; }
+    .layout-hero .copy,
+    .layout-feature .copy {
+      min-width: 0;
+    }
+    .layout-hero h1,
+    .layout-feature h2 {
+      font-size: clamp(22px, 2.4vw, 32px);
+      margin-bottom: 8px;
+    }
+    .layout-feature .lead,
+    .layout-hero .lead {
+      font-size: 14px;
+      max-width: 70ch;
+    }
+    .layout-feature .bullets {
+      margin-top: 10px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 18px;
+    }
+    .layout-feature .bullets li {
+      font-size: 13.5px;
+    }
+    .layout-hero .shot,
+    .layout-feature .shot {
+      min-height: 0;
+    }
+    .layout-hero .cta-row,
+    .layout-feature .cta-row {
+      margin-top: 12px;
+    }
+    .layout-hero .pill-row,
+    .layout-feature .pill-row {
+      margin-top: 10px;
+    }
+    .layout-center {
+      place-content: center;
+      text-align: center;
+      justify-items: center;
+    }
+    .layout-pipeline {
+      grid-template-rows: auto 1fr;
+      gap: 22px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: default;
+    }
+    .btn-primary {
+      color: #fff;
+      background: var(--accent-gradient);
+      box-shadow: 0 8px 20px rgba(163, 59, 43, 0.22);
+    }
+    .btn-ghost {
+      color: var(--text-0);
+      border-color: var(--border);
+      background: var(--surface-muted);
+    }
+    a.btn { cursor: pointer; }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 253, 248, 0.8);
+      color: var(--text-2);
+      font-size: 12px;
+    }
+
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .pipe-card {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 14px;
+      min-height: 132px;
+      box-shadow: var(--shadow);
+    }
+    .pipe-step {
+      color: var(--accent-text);
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .pipe-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--text-0);
+    }
+    .pipe-desc {
+      color: var(--text-2);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      width: min(920px, 100%);
+      margin-top: 22px;
+    }
+    .sample-grid .shot {
+      aspect-ratio: 3/4;
+      height: auto;
+    }
+
+    .meta-note {
+      margin-top: 14px;
+      color: var(--text-3);
+      font-size: 12px;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--text-3);
+      font-size: 12px;
+    }
+    .nav {
+      display: flex;
+      gap: 8px;
+    }
+    .nav button {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-raised);
+      color: var(--text-0);
+      cursor: pointer;
+      font-size: 18px;
+      transition: background .2s ease, border-color .2s ease;
+    }
+    .nav button:hover {
+      background: var(--accent-bg);
+      border-color: rgba(196, 90, 72, 0.35);
+    }
+    .hint { opacity: 0.9; }
+
+    @media (max-width: 980px) {
+      body { overflow: auto; }
+      .deck { height: auto; min-height: 100%; }
+      .stage { min-height: 72vh; }
+      .slide { position: relative; display: none; padding: 28px 22px; }
+      .slide.active { display: grid; }
+      .layout-feature .bullets { grid-template-columns: 1fr; }
+      .shot { min-height: 220px; max-height: none; }
+      .pipeline { grid-template-columns: 1fr 1fr; }
+      .sample-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <header class="topbar">
+      <div class="brand">
+        <img src="assets/logo.png" alt="莲花短剧" />
+        <div>
+          <div class="brand-name">莲花短剧</div>
+          <div class="brand-sub">产品功能介绍</div>
+        </div>
+      </div>
+      <div class="progress-wrap" aria-hidden="true"><div class="progress" id="progress"></div></div>
+      <div class="page-num" id="pageNum">01 / 12</div>
+    </header>
+
+    <main class="stage" id="stage">
+      <section class="slide layout-hero active" data-title="封面">
+        <div class="copy">
+          <div class="kicker">Lotus Shorts</div>
+          <h1>从一个创意<br />到一部短剧</h1>
+          <p class="lead">莲花短剧是 AI 短剧 / 漫剧一站式制作工具：剧本改写、资产提取、分镜拆解、生图生视频、成片拼接，全流程在同一工作台完成。</p>
+          <div class="pill-row">
+            <span class="pill">面向创作者与团队</span>
+            <span class="pill">Web / 桌面端</span>
+            <span class="pill">竖屏短剧友好</span>
+          </div>
+          <div class="cta-row">
+            <span class="btn btn-primary">免费试用 · shorts.yunfm.cn</span>
+            <span class="btn btn-ghost">本页演示真实产品界面</span>
+          </div>
+        </div>
+        <div class="shot">
+          <img src="assets/light-projects.png" alt="浅色主题项目启动台" />
+        </div>
+      </section>
+
+      <section class="slide layout-feature" data-title="解决什么问题">
+        <div class="copy">
+          <div class="kicker">为什么需要它</div>
+          <h2>把短剧生产从「多工具拼接」变成「一条流水线」</h2>
+          <ul class="bullets">
+            <li>小说 / 大纲一键进入可拍剧本，不再来回改格式</li>
+            <li>角色、场景、道具自动提取并生成形象，保持视觉统一</li>
+            <li>按分镜批量出视频，失败可重试，成片可拼接导出</li>
+            <li>文本 / 图片 / 视频模型可分开配置，适配不同成本与画质</li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img src="assets/light-assets.jpg" alt="浅色主题资产制作界面" />
+        </div>
+      </section>
+
+      <section class="slide layout-pipeline" data-title="制作流程">
+        <div>
+          <div class="kicker">产品主流程</div>
+          <h2>五步完成一集短剧</h2>
+          <p class="lead" style="max-width:none">左侧导航即工作流：剧本 → 资产 → 视频 → 导出；每一步都能回退重做，进度一目了然。</p>
+        </div>
+        <div class="pipeline">
+          <div class="pipe-card">
+            <div class="pipe-step">01</div>
+            <div class="pipe-title">创建项目</div>
+            <div class="pipe-desc">填写剧名、简介，可选 AI 生成封面，进入剧集管理。</div>
+          </div>
+          <div class="pipe-card">
+            <div class="pipe-step">02</div>
+            <div class="pipe-title">剧本改写</div>
+            <div class="pipe-desc">原始内容 → AI 格式化剧本，便于后续拆镜与提词。</div>
+          </div>
+          <div class="pipe-card">
+            <div class="pipe-step">03</div>
+            <div class="pipe-title">资产制作</div>
+            <div class="pipe-desc">自动提取角色 / 场景 / 道具，批量生图或上传替换。</div>
+          </div>
+          <div class="pipe-card">
+            <div class="pipe-step">04</div>
+            <div class="pipe-title">视频制作</div>
+            <div class="pipe-desc">分镜描述 + 参考图 + 提示词，逐镜生成竖屏镜头。</div>
+          </div>
+          <div class="pipe-card">
+            <div class="pipe-step">05</div>
+            <div class="pipe-title">拼接导出</div>
+            <div class="pipe-desc">勾选镜头一键拼接，下载完整成片。</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide layout-feature reverse" data-title="项目管理">
+        <div class="copy">
+          <div class="kicker">功能 01 · 项目启动台</div>
+          <h2>多项目管理与状态筛选</h2>
+          <ul class="bullets">
+            <li>卡片式总览：封面、风格、角色数、场景数、集数</li>
+            <li>按「待开始 / 进行中 / 已完成」快速筛选</li>
+            <li>搜索与最近更新排序，方便团队并行多部剧</li>
+          </ul>
+          <p class="meta-note">浅色主题：奶油纸底 + 陶土强调色</p>
+        </div>
+        <div class="shot">
+          <img src="assets/light-projects.png" alt="浅色主题项目列表" />
+        </div>
+      </section>
+
+      <section class="slide layout-feature" data-title="剧集管理">
+        <div class="copy">
+          <div class="kicker">功能 02 · 剧集与素材库</div>
+          <h2>按集推进，制作进度可视化</h2>
+          <ul class="bullets">
+            <li>剧集列表查看每集状态、分辨率、合成进度</li>
+            <li>一键「进入制作」跳到对应流水线</li>
+            <li>素材库汇总角色 / 场景等资产，跨集复用</li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img src="assets/light-drama.png" alt="浅色主题剧集详情" />
+        </div>
+      </section>
+
+      <section class="slide layout-feature reverse" data-title="AI 改写">
+        <div class="copy">
+          <div class="kicker">功能 03 · AI 剧本改写</div>
+          <h2>小说 / 大纲 → 可拍剧本</h2>
+          <ul class="bullets">
+            <li>自动整理场次、对白与动作描述</li>
+            <li>支持跳过改写、重新改写，再进入资产制作</li>
+            <li>顶部可单独指定文本模型（如 DeepSeek 等）</li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img src="assets/light-script.png" alt="浅色主题 AI 改写界面" />
+        </div>
+      </section>
+
+      <section class="slide layout-feature" data-title="资产制作">
+        <div class="copy">
+          <div class="kicker">功能 04 · 角色 / 场景 / 道具</div>
+          <h2>智能提取 + 批量生图</h2>
+          <ul class="bullets">
+            <li>从剧本自动提取角色、场景、道具并去重</li>
+            <li>批量生成形象，单卡可「重绘 / 上传」替换</li>
+            <li>保留最终提示词，方便调风格与一致性</li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img src="assets/light-assets.jpg" alt="浅色主题资产制作界面" />
+        </div>
+      </section>
+
+      <section class="slide layout-feature reverse" data-title="视频制作">
+        <div class="copy">
+          <div class="kicker">功能 05 · 分镜视频</div>
+          <h2>参考图驱动的镜头级生成</h2>
+          <ul class="bullets">
+            <li>左侧任务列表看每镜完成 / 失败状态</li>
+            <li>分镜描述、视频提示词、参考素材同屏编辑</li>
+            <li>右侧预览竖屏成片，可调时长并重绘</li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img src="assets/light-video.png" alt="浅色主题视频制作" />
+        </div>
+      </section>
+
+      <section class="slide layout-feature" data-title="拼接导出">
+        <div class="copy">
+          <div class="kicker">功能 06 · 成片导出</div>
+          <h2>勾选镜头，一键拼接下载</h2>
+          <ul class="bullets">
+            <li>镜头素材网格勾选，支持清空与批量拼接</li>
+            <li>成片列表展示时长，支持下载 / 删除</li>
+            <li>内置 FFmpeg 拼接，无需额外装剪辑软件</li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img src="assets/light-export.jpg" alt="浅色主题拼接导出界面" />
+        </div>
+      </section>
+
+      <section class="slide layout-feature reverse" data-title="无限画布">
+        <div class="copy">
+          <div class="kicker">功能 07 · 无限画布</div>
+          <h2>自由拼装文本、图片、视频节点</h2>
+          <ul class="bullets">
+            <li>双击添加节点，适合灵感板与非线性编排</li>
+            <li>自动布局、适配画布、AI 助手辅助创作</li>
+            <li>与主流程互补：流水线做量产，画布做探索</li>
+          </ul>
+        </div>
+        <div class="shot">
+          <img src="assets/light-canvas.png" alt="浅色主题无限画布" />
+        </div>
+      </section>
+
+      <section class="slide layout-feature" data-title="模型与设置">
+        <div class="copy">
+          <div class="kicker">功能 08 · 模型与配置</div>
+          <h2>文本 / 图片 / 视频分路配置</h2>
+          <ul class="bullets">
+            <li>制作页顶栏随时切换默认文本、图片、视频模型</li>
+            <li>设置页集中维护 AI 服务配置与快捷接入</li>
+            <li>支持多语言界面：中文 / English / 日本語 / 한국어</li>
+          </ul>
+          <div class="pill-row">
+            <span class="pill">OpenAI 兼容</span>
+            <span class="pill">Gemini</span>
+            <span class="pill">火山引擎 Seedance</span>
+            <span class="pill">MiniMax</span>
+            <span class="pill">百炼 Wan</span>
+          </div>
+        </div>
+        <div class="shot">
+          <img src="assets/light-settings.png" alt="浅色主题设置页" />
+        </div>
+      </section>
+
+      <section class="slide layout-center" data-title="开始使用">
+        <div class="kicker">下一步</div>
+        <h1>用真实界面走完一集短剧</h1>
+        <p class="lead" style="text-align:center">打开试用站，新建项目 → AI 改写 → 资产 → 视频 → 导出。界面截图均取自产品浅色主题实机。</p>
+        <div class="sample-grid">
+          <div class="shot"><img src="assets/sample-1.png" alt="成片样例 1" /></div>
+          <div class="shot"><img src="assets/sample-2.jpg" alt="成片样例 2" /></div>
+          <div class="shot"><img src="assets/sample-3.jpg" alt="成片样例 3" /></div>
+        </div>
+        <div class="cta-row" style="justify-content:center">
+          <a class="btn btn-primary" href="https://shorts.yunfm.cn" target="_blank" rel="noopener">前往试用</a>
+          <span class="btn btn-ghost">← → 翻页 · 空格下一页</span>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div>© 楼图（上海）信息科技有限公司 · 莲花短剧</div>
+      <div class="nav">
+        <button type="button" id="prevBtn" aria-label="上一页">‹</button>
+        <button type="button" id="nextBtn" aria-label="下一页">›</button>
+      </div>
+      <div class="hint">键盘 ← → / 空格 · 点击左右半屏也可翻页</div>
+    </footer>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const progress = document.getElementById("progress");
+    const pageNum = document.getElementById("pageNum");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const stage = document.getElementById("stage");
+    let index = 0;
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle("active", i === index));
+      const total = slides.length;
+      const current = index + 1;
+      pageNum.textContent = String(current).padStart(2, "0") + " / " + String(total).padStart(2, "0");
+      progress.style.width = (current / total * 100) + "%";
+      prevBtn.disabled = index === 0;
+      nextBtn.disabled = index === total - 1;
+    }
+
+    function go(delta) {
+      const next = Math.min(slides.length - 1, Math.max(0, index + delta));
+      if (next === index) return;
+      index = next;
+      render();
+    }
+
+    prevBtn.addEventListener("click", () => go(-1));
+    nextBtn.addEventListener("click", () => go(1));
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+        e.preventDefault();
+        go(1);
+      } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+        e.preventDefault();
+        go(-1);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        index = 0;
+        render();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        index = slides.length - 1;
+        render();
+      }
+    });
+
+    stage.addEventListener("click", (e) => {
+      if (e.target.closest("a, button")) return;
+      const rect = stage.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      go(x < rect.width / 2 ? -1 : 1);
+    });
+
+    render();
+  </script>
+</body>
+</html>
