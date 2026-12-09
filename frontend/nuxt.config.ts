@@ -104,7 +104,7 @@ export default defineNuxtConfig({
   },
   alias: {
     '@lotus/model-picker': path.resolve(repoRoot, 'shared/model-picker/index.js'),
-    '@lotus/real-api-models': path.resolve(repoRoot, 'shared/real-api-models.js'),
+    '@lotus/real-api-models': path.resolve(repoRoot, 'shared/real-api-models.mjs'),
   },
   vite: {
     plugins: [lotusCanvasDevPlugin(repoRoot)],

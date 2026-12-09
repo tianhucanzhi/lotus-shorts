@@ -1041,7 +1041,7 @@ const serviceMeta = computed(() => ({
   video: { label: t('common.serviceType.video'), desc: t('settings.ai.meta.video') },
 }))
 const REAL_API_BASE = 'https://real-api.yunfm.cn'
-// Real-API 模型列表与 shared/real-api-models.js、启动存量合并共用；首位为默认
+// Real-API 模型列表与 shared/real-api-models.mjs、启动存量合并共用；首位为默认
 const providerPresets = {
   text: {
     'real-api': { label: 'Real-API', baseUrl: REAL_API_BASE, models: [...REAL_API_TEXT_MODELS] },

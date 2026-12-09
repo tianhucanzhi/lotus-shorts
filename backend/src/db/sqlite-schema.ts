@@ -9,7 +9,7 @@ import {
   REAL_API_IMAGE_MODELS,
   REAL_API_VIDEO_MODELS,
   mergeRealApiModels,
-} from '../../../shared/real-api-models.js'
+} from '../../../shared/real-api-models.mjs'
 
 export const sqliteSchemaStatements = [
   `CREATE TABLE IF NOT EXISTS users (
