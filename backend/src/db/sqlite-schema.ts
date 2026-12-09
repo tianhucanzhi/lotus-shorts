@@ -5,6 +5,11 @@
  * - 种子语句去掉 FROM DUAL（SQLite 非法），幂等语义（WHERE NOT EXISTS）保留
  */
 import type Database from 'better-sqlite3'
+import {
+  REAL_API_IMAGE_MODELS,
+  REAL_API_VIDEO_MODELS,
+  mergeRealApiModels,
+} from '../../../shared/real-api-models.js'
 
 export const sqliteSchemaStatements = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -437,6 +442,72 @@ function ensureColumn(sqlite: Database.Database, table: string, name: string, ty
   if (!cols.has(name)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
 }
 
+function isRealApiMediaConfig(
+  row: { service_type?: string; provider?: string | null; name?: string; base_url?: string },
+  serviceType: 'image' | 'video',
+): boolean {
+  if (String(row.service_type || '') !== serviceType) return false
+  if (String(row.provider || '').toLowerCase() !== 'openai') return false
+  const name = String(row.name || '')
+  const base = String(row.base_url || '').toLowerCase()
+  const nameHit = serviceType === 'image'
+    ? (name.includes('莲花图片') || name.includes('Real-API'))
+    : (name.includes('莲花视频') || name.includes('Real-API'))
+  return nameHit || /real-api\.yunfm\.cn|yunfm\.cn/.test(base)
+}
+
+function parseModelList(raw: string | null | undefined): string[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean)
+    if (typeof parsed === 'string' && parsed.trim()) return [parsed.trim()]
+  } catch {
+    const s = String(raw).trim()
+    if (s) return [s]
+  }
+  return []
+}
+
+/**
+ * 存量用户图/视频配置不会随前端预设自动更新。
+ * 启动时合并最新 Real-API 推荐模型：推荐在前，用户额外模型保留在后。
+ */
+function migrateRealApiMediaModels(sqlite: Database.Database) {
+  const rows = sqlite.prepare(
+    `SELECT id, service_type, provider, name, base_url, model FROM ai_service_configs`,
+  ).all() as Array<{
+    id: number
+    service_type: string
+    provider: string | null
+    name: string
+    base_url: string
+    model: string | null
+  }>
+  const update = sqlite.prepare(
+    `UPDATE ai_service_configs SET model = ?, updated_at = ? WHERE id = ?`,
+  )
+  let imagePatched = 0
+  let videoPatched = 0
+  const ts = new Date().toISOString()
+  for (const row of rows) {
+    const kind = isRealApiMediaConfig(row, 'image')
+      ? 'image'
+      : isRealApiMediaConfig(row, 'video')
+        ? 'video'
+        : null
+    if (!kind) continue
+    const recommended = kind === 'image' ? REAL_API_IMAGE_MODELS : REAL_API_VIDEO_MODELS
+    const { next, changed } = mergeRealApiModels(parseModelList(row.model), recommended)
+    if (!changed) continue
+    update.run(JSON.stringify(next), ts, row.id)
+    if (kind === 'image') imagePatched += 1
+    else videoPatched += 1
+  }
+  if (imagePatched > 0) console.log(`🖼️ Real-API 图片配置已同步最新推荐模型：${imagePatched} 条`)
+  if (videoPatched > 0) console.log(`🎬 Real-API 视频配置已同步最新推荐模型：${videoPatched} 条`)
+}
+
 /**
  * 旧库 style_presets 带表级 UNIQUE(value)，与 SaaS 个人副本冲突。
  * 检测到尚未建立局部唯一索引时重建表（保留数据），改为全局/用户两套局部唯一索引。
@@ -497,6 +568,7 @@ export function initSqliteSchema(sqlite: Database.Database) {
   sqlite.exec('CREATE INDEX IF NOT EXISTS idx_ai_service_configs_user_id ON ai_service_configs(user_id)')
   sqlite.exec('CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)')
   migrateStylePresetsUniqueConstraint(sqlite)
+  migrateRealApiMediaModels(sqlite)
   const insertSeed = sqlite.prepare(SEED_SQL)
   const upgradeSeed = sqlite.prepare(UPGRADE_SQL)
   const sortSeed = sqlite.prepare(SORT_SQL)

@@ -3411,7 +3411,14 @@ function resolveVideoResolutionProfile(provider, model) {
     if (m.includes('minimax-h3') || m === 'minimax-h3') return 'minimax'
     if (m.includes('grok-imagine-video')) return 'grok'
     if (m.includes('gemini-omni')) return 'geminiOmni'
-    if (m.startsWith('wan3') || m.includes('wan-3') || m.includes('wan3.0')) return 'aliyun'
+    if (
+      m === 'happywan'
+      || m.startsWith('happywan-')
+      || m.includes('happywan')
+      || m.startsWith('wan3')
+      || m.includes('wan-3')
+      || m.includes('wan3.0')
+    ) return 'aliyun'
     return 'volcengine' // seedance 2.5 等默认 480/720
   }
   return RESOLUTION_TIERS[p] ? p : 'volcengine'
@@ -3505,10 +3512,15 @@ const selectedVideoConfig = computed(() => {
     .filter(config => config.is_active)
     .sort((a, b) => (b.priority || 0) - (a.priority || 0))[0]
 })
+function isHappyWanModel(name) {
+  const m = String(name || '').toLowerCase()
+  return m === 'happywan' || m.startsWith('happywan-') || m.includes('happywan')
+}
 const isWan3Video = computed(() => selectedVideoConfig.value?.provider === 'aliyun'
-  || bareModelName(videoModel.value).startsWith('wan3.0-video'))
+  || bareModelName(videoModel.value).startsWith('wan3.0-video')
+  || isHappyWanModel(bareModelName(videoModel.value)))
 
-// 参考图上限（Wan 3.0 官方 10 张，其他模型 9 张），绑定素材收集与 @名字 映射统一读取
+// 参考图上限（Wan / happywan 10 张，其他模型 9 张），绑定素材收集与 @名字 映射统一读取
 const refImageLimit = computed(() => isWan3Video.value ? 10 : 9)
 
 const isComfyVideo = computed(() => {
@@ -3516,7 +3528,7 @@ const isComfyVideo = computed(() => {
   return p === 'comfyui' || p === 'comfyui_cloud'
 })
 
-// 参考音频上限：Wan ≤5，其余云模型 ≤3；Comfy 不支持
+// 参考音频上限：Wan / happywan ≤5，其余云模型 ≤3；Comfy 不支持
 const refAudioLimit = computed(() => {
   if (isComfyVideo.value) return 0
   return isWan3Video.value ? 5 : 3

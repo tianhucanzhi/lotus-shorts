@@ -3,7 +3,7 @@
  * 创建: POST /v1/videos/generations/jobs -> { job_id }
  * 轮询: GET  /v1/videos/generations/jobs/{job_id} -> status + data[].url
  *
- * 统一入口覆盖 Seedance / MiniMax-H3(-Lite) / Wan 3.0 / Grok / Gemini Omni 等，按 model 做分辨率与参考字段归一。
+ * 统一入口覆盖 Seedance / MiniMax-H3(-Lite) / Wan 3.0 / happywan / Grok / Gemini Omni 等，按 model 做分辨率与参考字段归一。
  */
 import type {
   VideoProviderAdapter,
@@ -25,7 +25,7 @@ function parseUrlArray(raw?: string | null): string[] {
   }
 }
 
-function modelFamily(model: string): 'seedance' | 'seedance20fast' | 'minimax' | 'minimax-lite' | 'wan' | 'grok' | 'geminiOmni' | 'other' {
+function modelFamily(model: string): 'seedance' | 'seedance20fast' | 'minimax' | 'minimax-lite' | 'wan' | 'happywan' | 'grok' | 'geminiOmni' | 'other' {
   const m = model.toLowerCase()
   // seedance-2.0-fast / seedance-2-0-fast：时长 4–15，与 2.5 的更长上限区分
   if (
@@ -37,10 +37,16 @@ function modelFamily(model: string): 'seedance' | 'seedance20fast' | 'minimax' |
   if (m.includes('seedance') || m.startsWith('doubao-seedance')) return 'seedance'
   if (m.includes('minimax-h3-lite') || m === 'minimax-h3-lite') return 'minimax-lite'
   if (m.includes('minimax-h3') || m === 'minimax-h3') return 'minimax'
+  // Real-API happywan / happywan-prime（480P/720P/1080P，时长 2–45）
+  if (m === 'happywan' || m.startsWith('happywan-') || m.includes('happywan')) return 'happywan'
   if (m.startsWith('wan3') || m.includes('wan-3') || m.includes('wan3.0')) return 'wan'
   if (m.includes('grok-imagine-video')) return 'grok'
   if (m.includes('gemini-omni')) return 'geminiOmni'
   return 'other'
+}
+
+function isWanLikeFamily(family: ReturnType<typeof modelFamily>): boolean {
+  return family === 'wan' || family === 'happywan'
 }
 
 function normalizeGeminiAspectRatio(ratio?: string | null): '16:9' | '9:16' {
@@ -130,8 +136,10 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
       if (refAudios.length && family !== 'grok' && family !== 'geminiOmni') body.audio_urls = refAudios
       if (fileUrl && family !== 'grok' && family !== 'geminiOmni') body.file_url = fileUrl
       if (linkUrl && family !== 'grok' && family !== 'geminiOmni') body.link_url = linkUrl
-      if (family === 'wan' && (refImages.length || refVideos.length || refAudios.length || fileUrl || linkUrl)) {
+      if (isWanLikeFamily(family) && (refImages.length || refVideos.length || refAudios.length || fileUrl || linkUrl)) {
         body.generation_type = 'reference'
+        // happywan 要求参考模式同时带 omni_reference_task_type=reference
+        if (family === 'happywan') body.omni_reference_task_type = 'reference'
       }
       if (family === 'geminiOmni') {
         body.aspect_ratio = normalizeGeminiAspectRatio(record.aspectRatio)
@@ -160,11 +168,11 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
       }
     }
 
-    // Seedance / Wan 音轨开关；MiniMax H3 默认带音轨；Gemini Omni 输出固定含音频
+    // Seedance / Wan / happywan 音轨开关；MiniMax H3 默认带音轨；Gemini Omni 输出固定含音频
     if (family !== 'geminiOmni') {
       const generateAudio = record.generateAudio !== 0 && record.generateAudio !== false
       body.generate_audio = generateAudio
-      if (family === 'wan') body.audio = generateAudio
+      if (isWanLikeFamily(family)) body.audio = generateAudio
     }
 
     return {
@@ -224,11 +232,12 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
     const fallback = family === 'geminiOmni' ? 10 : 5
     const parsed = Math.round(Number(duration ?? fallback))
     if (!Number.isFinite(parsed) || parsed === -1) {
-      return family === 'wan' ? -1 : (family === 'grok' ? 8 : fallback)
+      return isWanLikeFamily(family) ? -1 : (family === 'grok' ? 8 : fallback)
     }
     if (family === 'geminiOmni') return Math.min(15, Math.max(3, parsed))
     if (isMinimaxFamily(family) || family === 'seedance20fast') return Math.min(15, Math.max(4, parsed))
     if (family === 'grok') return Math.min(15, Math.max(1, parsed))
+    if (family === 'happywan') return Math.min(45, Math.max(2, parsed))
     if (family === 'wan') return Math.min(30, Math.max(2, parsed))
     // seedance 2.5 / other: 4~30
     return Math.min(30, Math.max(4, parsed))
@@ -249,7 +258,7 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
       if (r === '4k' || r === '2160p' || r === '2k') return '4k'
       return '720p'
     }
-    if (family === 'wan' || family === 'grok') {
+    if (isWanLikeFamily(family) || family === 'grok') {
       if (r === '480p') return family === 'grok' ? '480p' : '480P'
       if (r === '1080p') return family === 'grok' ? '1080p' : '1080P'
       return family === 'grok' ? '720p' : '720P'

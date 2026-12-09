@@ -896,6 +896,11 @@ import { useTheme } from '~/composables/useTheme'
 import { providerIconUrl } from '~/composables/useProviderIcon'
 import { startTour, autoTour } from '~/composables/useTour'
 import { confirmUnifiedLanguage } from '~/composables/useUnifiedLanguage'
+import {
+  REAL_API_TEXT_MODELS,
+  REAL_API_IMAGE_MODELS,
+  REAL_API_VIDEO_MODELS,
+} from '@lotus/real-api-models'
 
 const { t } = useI18n()
 const auth = useAuth()
@@ -1036,55 +1041,7 @@ const serviceMeta = computed(() => ({
   video: { label: t('common.serviceType.video'), desc: t('settings.ai.meta.video') },
 }))
 const REAL_API_BASE = 'https://real-api.yunfm.cn'
-// Real-API 模型列表（文本：GET /v1/models；图/视频：GET /api/modelHall/list）；首位为默认
-const REAL_API_TEXT_MODELS = [
-  'deepseek-v4.1-flash',
-  'deepseek-v4-flash',
-  'deepseek-v4-pro',
-  'gpt-6.2-astra',
-  'gpt-6-astra',
-  'claude fable 5.2',
-  'claude opus 5.5',
-  'gemini-4-hydrogen',
-  'qwen4-max',
-  'qwen3.8-flash',
-  'qwen3.8-max',
-  'qwen3.8-max-real-api',
-  'glm-5.3-flash',
-  'glm-5.3',
-  'gpt-5.6',
-  'gpt-5.5',
-  'gemini-3.8-flash',
-  'grok-4.7',
-  'kimi-k3',
-  'minimax-m3',
-  'gpt-5.4-mini',
-  'gpt-5.4-nano',
-  'claude sonnet 5',
-  'gpt-5.3-codex',
-  'gemini-3.1-pro-preview',
-]
-const REAL_API_IMAGE_MODELS = [
-  'gpt-image-2.6-sunburst',
-  'gpt-image-2.6-flare',
-  'gpt-image-2.5-sunburst',
-  'gpt-image-2.5-flare',
-  'mai-image-2.7',
-  'mai-image-2.7-flash',
-  'nano-banana-2',
-  'nano-banana-pro',
-]
-const REAL_API_VIDEO_MODELS = [
-  'doubao-seedance-2.5',
-  'seedance-2.5-flash',
-  'seedance-2.0-fast',
-  'wan3.0-video',
-  'gemini-omni-1.2-flash',
-  'grok-imagine-video-1.5',
-  'MiniMax-H3-Lite',
-  'MiniMax-H3',
-  'kling-v4',
-]
+// Real-API 模型列表与 shared/real-api-models.js、启动存量合并共用；首位为默认
 const providerPresets = {
   text: {
     'real-api': { label: 'Real-API', baseUrl: REAL_API_BASE, models: [...REAL_API_TEXT_MODELS] },

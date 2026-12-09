@@ -50,7 +50,7 @@ const MODEL_PROVIDER_HINTS = [
   [/gemini|banana/i, 'gemini'],
   [/mai-image|^mai[\d.-]/i, 'microsoft'],
   [/kimi|moonshot/i, 'moonshot'],
-  [/qwen|^wan[\d.-]|\/wan-|alibaba\/wan/i, 'qwen'],
+  [/qwen|^wan[\d.-]|\/wan-|alibaba\/wan|happywan/i, 'qwen'],
   [/glm|zhipu|chatglm/i, 'zhipu'],
   [/grok/i, 'xai'],
   [/minimax|hailuo/i, 'minimax'],
