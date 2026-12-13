@@ -9,7 +9,7 @@ const app = new Hono()
 
 // GET /content-language — 当前 AI 内容语言
 app.get('/content-language', async (c) => {
-  return success(c, { language: await getContentLanguage() })
+  return success(c, { language: getContentLanguage() })
 })
 
 // PUT /content-language — 设置 AI 内容语言（body: { language: 'zh'|'en'|'ja'|'ko' }）
@@ -19,13 +19,13 @@ app.put('/content-language', async (c) => {
   if (!(CONTENT_LANGUAGES as readonly string[]).includes(language)) {
     return badRequest(c, `language 必须是 ${CONTENT_LANGUAGES.join(' / ')} 之一`)
   }
-  const saved = await setContentLanguage(language as ContentLanguage)
+  const saved = setContentLanguage(language as ContentLanguage)
   return success(c, { language: saved })
 })
 
 // GET /tours-seen — 已看过的引导漫游 id 列表
 app.get('/tours-seen', async (c) => {
-  return success(c, { seen: await getToursSeen() })
+  return success(c, { seen: getToursSeen() })
 })
 
 // PUT /tours-seen — 写入已看过的引导漫游 id 列表（body: { seen: string[] }）
@@ -34,7 +34,7 @@ app.put('/tours-seen', async (c) => {
   if (!Array.isArray(body?.seen) || !body.seen.every((v: unknown) => typeof v === 'string')) {
     return badRequest(c, 'seen 必须是字符串数组')
   }
-  return success(c, { seen: await setToursSeen(body.seen) })
+  return success(c, { seen: setToursSeen(body.seen) })
 })
 
 export default app

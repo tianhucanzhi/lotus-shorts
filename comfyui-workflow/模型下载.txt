@@ -1,0 +1,21 @@
+pip config set global.index-url https://mirrors.aliyun.com/pypi/simple
+
+pip install modelscope
+
+2个vae
+modelscope download --model alex191/minimax_h3_video_vae_int8_convrot.safetensors  minimax_h3_video_vae_int8_convrot.safetensors --local_dir /root/rivermind-data/models/vae
+
+modelscope download --model alex191/minimax_h3_audio_vae_fp32.safetensors minimax_h3_audio_vae_fp32.safetensors --local_dir /root/rivermind-data/models/vae
+
+1个diffusion_models 20G
+
+modelscope download --model alex191/minimax_h3_ref2va_pruned_int8_convrot.safetensors minimax_h3_ref2va_pruned_int8_convrot.safetensors --local_dir /root/rivermind-data/models/diffusion_models
+
+1个text_encoders 14G
+
+modelscope download --model LAAASSS/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors --local_dir /root/rivermind-data/models/text_encoders
+
+
+1个 loras 2G 
+
+modelscope download --model Genius-Society/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors --local_dir /root/rivermind-data/models/loras
