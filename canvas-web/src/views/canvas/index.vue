@@ -265,6 +265,7 @@ import { WORKFLOW_IDS } from './constants/workflowPresets.js'
 import { getNodeDefaults } from './constants/nodeTypes.js'
 import { mergeCanvasVideos } from '@/lotus/mergeVideos.js'
 import { exportCanvasProject, importCanvasProject } from '@/lotus/canvasPack.js'
+import { ensureRealApiPrices, priceLabelOf } from '@/lotus/realApiModelPrices.js'
 import { extractDialoguesFromShotNode } from './utils/extractShotDialogues.js'
 import {
   autoCanvasTour,
@@ -1050,16 +1051,20 @@ function buildModelOptionsByType(typeCode) {
     .flatMap((category) => category.factories || [])
   return groups.flatMap((group) => (group.models || []).map((model) => {
     const unavailable = areCanvasModelEndpointsUnavailable(model)
-    const provider = model.providerCode || model.providerId || model.provider || ''
-    const factory = provider || model.factory || group.factory || group.name || t('canvas.model.factoryFallback')
+    const brand = model.providerCode || model.providerId || model.provider || ''
+    // 「本地」标签看配置服务商（comfyui/ollama）；分组仍按品牌
+    const provider = model.configProvider || brand
+    const factory = brand || model.factory || group.factory || group.name || t('canvas.model.factoryFallback')
+    const modelName = model.fullName || model.name
     return {
-      label: `${model.fullName || model.name}${unavailable ? t('canvas.model.submitUnavailableSuffix') : ''}`,
+      label: `${modelName}${unavailable ? t('canvas.model.submitUnavailableSuffix') : ''}`,
       value: model.name,
       disabled: unavailable,
-      modelName: model.fullName || model.name,
+      modelName,
       factory,
       provider,
       icon: model.icon || '',
+      priceLabel: priceLabelOf(model.name) || priceLabelOf(modelName),
     }
   }))
 }
@@ -1424,7 +1429,7 @@ onMounted(async () => {
     const listedProjects = await listProjects()
     if (!isCurrentPageEpoch(epoch)) return
     projects.value = listedProjects
-    await Promise.allSettled([loadApiKeys(), loadCategoryData()])
+    await Promise.allSettled([loadApiKeys(), loadCategoryData(), ensureRealApiPrices(true)])
     if (!isCurrentPageEpoch(epoch)) return
     storedApiKeys.value = listApiKeys()
     // 首次进入且没有任何可用 Key：网关模式自动弹出 Key 管理引导；

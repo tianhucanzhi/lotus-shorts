@@ -407,6 +407,7 @@ export default {
     noMatch: '无匹配模型',
     selectModel: '选择模型',
     otherFactory: '其他',
+    local: '本地',
   },
   graph: {
     copySuffix: '{title} 副本',

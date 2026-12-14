@@ -64,8 +64,10 @@ function resolveBrandProvider(name, configProvider) {
 
 function withBrandMeta(model, name, configProvider) {
   const brand = resolveBrandProvider(name, configProvider)
+  // 分组/图标用品牌；configProvider 保留配置侧服务商（comfyui/ollama）供「本地」标签
   model.providerId = brand
   model.providerCode = brand
+  model.configProvider = String(configProvider || '').toLowerCase()
   model.icon = modelIconFile(brand, name) || modelIconFile(configProvider, name) || ''
   return model
 }

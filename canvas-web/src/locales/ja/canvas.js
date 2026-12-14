@@ -407,6 +407,7 @@ export default {
     noMatch: '一致するモデルがありません',
     selectModel: 'モデルを選択',
     otherFactory: 'その他',
+    local: 'ローカル',
   },
   graph: {
     copySuffix: '{title} のコピー',

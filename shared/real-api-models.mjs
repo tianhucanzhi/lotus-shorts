@@ -3,11 +3,12 @@
  * 只增不减时：改这里即可，前后端与启动迁移一起跟上。
  */
 
-/** @type {string[]} */
+/** @type {string[]} 顺序对齐 Real-API 模型大厅「文本对话」priority（高→低） */
 export const REAL_API_TEXT_MODELS = [
   'deepseek-v4.1-flash',
   'deepseek-v4-flash',
   'deepseek-v4-pro',
+  'gpt-6.3-astra',
   'gpt-6.2-astra',
   'gpt-6-astra',
   'claude fable 5.2',
@@ -59,13 +60,19 @@ export const REAL_API_VIDEO_MODELS = [
   'kling-v4',
 ]
 
-/** 旧模型名 → 当前官方名（合并时先归一，避免重复条目） */
+/** 旧模型名 / 大厅 model_id → 当前配置用 name（合并时先归一，避免重复条目） */
 export const REAL_API_MODEL_ALIASES = {
   'seedance-2-5-flash': 'seedance-2.5-flash',
   'seedance-2-0-fast': 'seedance-2.0-fast',
   'doubao-seedance-2-5': 'doubao-seedance-2.5',
   'doubao-seedance-2.5-flash': 'seedance-2.5-flash',
   'wan3-video': 'wan3.0-video',
+  // 文本：大厅 model_id → 展示/调用名
+  'deepseek-flash': 'deepseek-v4.1-flash',
+  'claude-fable-5.2': 'claude fable 5.2',
+  'claude-opus-5-5': 'claude opus 5.5',
+  'claude-sonnet-5': 'claude sonnet 5',
+  'gpt-5.6-sol': 'gpt-5.6',
 }
 
 /**

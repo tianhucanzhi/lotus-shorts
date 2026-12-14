@@ -6,6 +6,7 @@
  */
 import type Database from 'better-sqlite3'
 import {
+  REAL_API_TEXT_MODELS,
   REAL_API_IMAGE_MODELS,
   REAL_API_VIDEO_MODELS,
   mergeRealApiModels,
@@ -442,17 +443,19 @@ function ensureColumn(sqlite: Database.Database, table: string, name: string, ty
   if (!cols.has(name)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`)
 }
 
-function isRealApiMediaConfig(
+function isRealApiServiceConfig(
   row: { service_type?: string; provider?: string | null; name?: string; base_url?: string },
-  serviceType: 'image' | 'video',
+  serviceType: 'text' | 'image' | 'video',
 ): boolean {
   if (String(row.service_type || '') !== serviceType) return false
   if (String(row.provider || '').toLowerCase() !== 'openai') return false
   const name = String(row.name || '')
   const base = String(row.base_url || '').toLowerCase()
-  const nameHit = serviceType === 'image'
-    ? (name.includes('莲花图片') || name.includes('Real-API'))
-    : (name.includes('莲花视频') || name.includes('Real-API'))
+  const nameHit = serviceType === 'text'
+    ? (name.includes('莲花文本') || name.includes('Real-API'))
+    : serviceType === 'image'
+      ? (name.includes('莲花图片') || name.includes('Real-API'))
+      : (name.includes('莲花视频') || name.includes('Real-API'))
   return nameHit || /real-api\.yunfm\.cn|yunfm\.cn/.test(base)
 }
 
@@ -470,7 +473,7 @@ function parseModelList(raw: string | null | undefined): string[] {
 }
 
 /**
- * 存量用户图/视频配置不会随前端预设自动更新。
+ * 存量用户文本/图/视频配置不会随前端预设自动更新。
  * 启动时合并最新 Real-API 推荐模型：推荐在前，用户额外模型保留在后。
  */
 function migrateRealApiMediaModels(sqlite: Database.Database) {
@@ -487,23 +490,26 @@ function migrateRealApiMediaModels(sqlite: Database.Database) {
   const update = sqlite.prepare(
     `UPDATE ai_service_configs SET model = ?, updated_at = ? WHERE id = ?`,
   )
+  let textPatched = 0
   let imagePatched = 0
   let videoPatched = 0
   const ts = new Date().toISOString()
+  const recommendedByKind = {
+    text: REAL_API_TEXT_MODELS,
+    image: REAL_API_IMAGE_MODELS,
+    video: REAL_API_VIDEO_MODELS,
+  } as const
   for (const row of rows) {
-    const kind = isRealApiMediaConfig(row, 'image')
-      ? 'image'
-      : isRealApiMediaConfig(row, 'video')
-        ? 'video'
-        : null
+    const kind = (['text', 'image', 'video'] as const).find((k) => isRealApiServiceConfig(row, k))
     if (!kind) continue
-    const recommended = kind === 'image' ? REAL_API_IMAGE_MODELS : REAL_API_VIDEO_MODELS
-    const { next, changed } = mergeRealApiModels(parseModelList(row.model), recommended)
+    const { next, changed } = mergeRealApiModels(parseModelList(row.model), recommendedByKind[kind])
     if (!changed) continue
     update.run(JSON.stringify(next), ts, row.id)
-    if (kind === 'image') imagePatched += 1
+    if (kind === 'text') textPatched += 1
+    else if (kind === 'image') imagePatched += 1
     else videoPatched += 1
   }
+  if (textPatched > 0) console.log(`💬 Real-API 文本配置已同步最新推荐模型：${textPatched} 条`)
   if (imagePatched > 0) console.log(`🖼️ Real-API 图片配置已同步最新推荐模型：${imagePatched} 条`)
   if (videoPatched > 0) console.log(`🎬 Real-API 视频配置已同步最新推荐模型：${videoPatched} 条`)
 }

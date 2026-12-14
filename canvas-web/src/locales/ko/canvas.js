@@ -407,6 +407,7 @@ export default {
     noMatch: '일치하는 모델 없음',
     selectModel: '모델 선택',
     otherFactory: '기타',
+    local: '로컬',
   },
   graph: {
     copySuffix: '{title} 복사본',

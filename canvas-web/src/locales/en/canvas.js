@@ -407,6 +407,7 @@ export default {
     noMatch: 'No matching models',
     selectModel: 'Select a model',
     otherFactory: 'Other',
+    local: 'Local',
   },
   graph: {
     copySuffix: '{title} Copy',

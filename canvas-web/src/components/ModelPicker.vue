@@ -12,6 +12,7 @@
     :search-placeholder="t('canvas.modelPicker.searchPlaceholder')"
     :no-match-label="t('canvas.modelPicker.noMatch')"
     :other-factory-label="t('canvas.modelPicker.otherFactory')"
+    :local-label="t('canvas.modelPicker.local')"
     trigger-width="100%"
     @select="onSelect"
   />
