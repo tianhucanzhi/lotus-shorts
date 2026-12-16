@@ -18,4 +18,4 @@ modelscope download --model LAAASSS/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors
 
 1个 loras 2G 
 
-modelscope download --model Genius-Society/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors --local_dir /root/rivermind-data/models/loras
+modelscope download --model worm-holes/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16 minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors --local_dir /root/rivermind-data/models/loras
