@@ -1,0 +1,91 @@
+# 在 GitHub 托管的 macOS 上打莲花短剧桌面版 dmg（未签名）
+# 触发：Actions 页手动 Run workflow，或推送到该文件改动时
+name: Desktop macOS
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-mac.yml'
+      - 'frontend/**'
+      - 'canvas-web/**'
+      - 'backend/**'
+      - 'canvas-server/**'
+      - 'shared/**'
+
+concurrency:
+  group: desktop-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-dmg:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      # 未配置 Apple 签名时禁止自动发现证书，避免 CI 失败
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # electron-builder 上传/发版用；仅本地产物可继续用 GITHUB_TOKEN
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            canvas-web/package-lock.json
+            desktop/package-lock.json
+
+      - name: Install backend deps
+        working-directory: backend
+        run: npm ci
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install canvas-web deps
+        working-directory: canvas-web
+        run: npm ci
+
+      - name: Install desktop deps
+        working-directory: desktop
+        run: npm ci
+
+      - name: Generate frontend static site
+        working-directory: frontend
+        run: |
+          npm run generate
+          rm -rf dist
+          cp -R .output/public dist
+
+      - name: Build canvas-web
+        working-directory: canvas-web
+        run: npm run build
+
+      - name: Build macOS dmg / zip
+        working-directory: desktop
+        run: npm run dist
+
+      - name: List release artifacts
+        working-directory: desktop/release
+        run: ls -lah
+
+      - name: Upload macOS installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: lotus-shorts-macos
+          path: |
+            desktop/release/*.dmg
+            desktop/release/*.zip
+            desktop/release/latest*.yml
+            desktop/release/*.blockmap
+          if-no-files-found: error
+          retention-days: 14

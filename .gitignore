@@ -53,12 +53,9 @@ backend/workspace/*
 !backend/workspace/skills/
 !backend/workspace/prompts/
 
-# Desktop (Electron) build artifacts
+# Desktop (Electron) build artifacts（desktop 源码需入库，供 GitHub Actions 打 Mac 包）
 desktop/node_modules/
 desktop/build/
 desktop/dist/
 desktop/release/
 desktop/resources/
-docker
-desktop
-docker-compose.yml
