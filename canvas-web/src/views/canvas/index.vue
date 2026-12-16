@@ -1196,7 +1196,13 @@ function isCurrentTaskController(work) {
 function isCurrentTaskWork(work) {
   if (!isCurrentTaskController(work)) return false
   const node = getNodeById(work.nodeId)
-  if (work.taskId && node.data?.payload?.task?.taskId !== work.taskId) return false
+  // 服务端 run 模式提交后 payload.task 只有 runId（taskId 为空）；
+  // resume 会把 work.taskId 设为 runId，这里必须同时认 taskId / runId，否则刷新后永远不回写结果。
+  if (work.taskId) {
+    const task = node.data?.payload?.task
+    const currentId = task?.taskId || task?.runId || ''
+    if (currentId !== work.taskId) return false
+  }
   return true
 }
 
@@ -1796,7 +1802,10 @@ async function handleApiKeySelect(value) {
     return
   }
   const waitingNodeIds = nodes.value
-    .filter((node) => node.data?.status === NODE_STATUS.WAITING && node.data?.payload?.task?.taskId)
+    .filter((node) => {
+      const task = node.data?.payload?.task
+      return node.data?.status === NODE_STATUS.WAITING && (task?.taskId || task?.runId)
+    })
     .map((node) => node.id)
   for (const nodeId of waitingNodeIds) {
     if (taskControllers.get(nodeId)?.projectId === projectId.value) abortNodeTask(nodeId)
