@@ -2,6 +2,7 @@
  * 运行队列路由：runs（全量服务端执行的模型调用）+ 厂商连通测试
  */
 import { sendJson, readJson, HttpError } from '../http.js'
+import { readLotusUserId } from '../user-scope.js'
 
 export function runsRoutes({ engine }) {
   return [
@@ -18,7 +19,12 @@ export function runsRoutes({ engine }) {
       async handler(req, res) {
         const body = await readJson(req)
         if (!body.model || !body.endpointPath) throw new HttpError(400, '缺少 model / endpointPath')
-        const runId = await engine.submitRun(body)
+        const ownerUserId = readLotusUserId(req)
+        const runId = await engine.submitRun({
+          ...body,
+          ownerUserId,
+          apiKey: String(body.apiKey || '').trim(),
+        })
         sendJson(res, 202, { runId })
       },
     },

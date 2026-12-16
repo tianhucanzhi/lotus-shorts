@@ -57,6 +57,9 @@ export function openDatabase({ dataDir }) {
   // SaaS 多租户：项目归属 + 示例 meta（is_sample / sample_key / pack_version）
   ensureColumn(db, 'projects', 'ownerUserId', 'TEXT')
   ensureColumn(db, 'projects', 'meta', 'TEXT')
+  // runs：归属用户 + 提交时携带的网关 Key（避免全局 settings 串号）
+  ensureColumn(db, 'runs', 'ownerUserId', 'TEXT')
+  ensureColumn(db, 'runs', 'apiKey', 'TEXT')
 
   const statements = {
     // ── 画布项目 ──
@@ -83,11 +86,13 @@ export function openDatabase({ dataDir }) {
       ON CONFLICT(projectId) DO UPDATE SET data = excluded.data, updatedAt = excluded.updatedAt`),
     deleteGraph: db.prepare('DELETE FROM graphs WHERE projectId = ?'),
     graphNodeCounts: db.prepare('SELECT projectId, data FROM graphs'),
-    // ── 设置 ──
+    // ── 设置（SaaS 下 name = u:{userId}:{key}）──
     listSettings: db.prepare('SELECT name, value FROM settings'),
+    listSettingsByPrefix: db.prepare('SELECT name, value FROM settings WHERE name LIKE ?'),
     getSetting: db.prepare('SELECT value FROM settings WHERE name = ?'),
     putSetting: db.prepare(`INSERT INTO settings (name, value) VALUES (?, ?)
       ON CONFLICT(name) DO UPDATE SET value = excluded.value`),
+    deleteSetting: db.prepare('DELETE FROM settings WHERE name = ?'),
   }
 
   const transaction = (fn) => {

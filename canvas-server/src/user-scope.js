@@ -1,8 +1,17 @@
 /**
  * 画布多租户：莲花反代注入 X-Lotus-User-Id。
- * - 有 userId：只读自己的项目（SaaS）
+ * - 有 userId：只读自己的项目 / settings（SaaS）
  * - 无 userId：兼容独立版/旧客户端，不按用户过滤
  */
+
+/** settings 表里按用户隔离的项（含 API Key；禁止串号） */
+export const USER_SCOPED_SETTING_NAMES = new Set([
+  'chatfire_canvas_api_keys',
+  'chatfire_canvas_current_key',
+  'chatfire_canvas_provider_keys',
+  'chatfire_canvas_gateway_base',
+  'chatfire_canvas_catalog',
+])
 
 export function readLotusUserId(req) {
   const raw = req?.headers?.['x-lotus-user-id']
@@ -12,6 +21,21 @@ export function readLotusUserId(req) {
   if (!text) return null
   if (!/^\d+$/.test(text)) return null
   return text
+}
+
+/** SaaS：u:{userId}:{name}；独立版：原 name */
+export function settingsStorageName(name, userId) {
+  const key = String(name || '').trim()
+  if (!key) return ''
+  if (!userId || !USER_SCOPED_SETTING_NAMES.has(key)) return key
+  return `u:${userId}:${key}`
+}
+
+export function stripSettingsStoragePrefix(storedName, userId) {
+  const raw = String(storedName || '')
+  if (!userId) return raw
+  const prefix = `u:${userId}:`
+  return raw.startsWith(prefix) ? raw.slice(prefix.length) : raw
 }
 
 export function parseProjectMeta(raw) {

@@ -16,14 +16,19 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import path from 'node:path'
 import { getProvider, getProviderForModel, buildProviderAuthHeaders, applyProviderBaseUrl, providerTestUrl, collectModels } from '../../canvas-web/src/config/providers/index.js'
-import { setKeyStoreBackend, getCurrentApiKey, getProviderApiKey, getProviderConfig } from '../../canvas-web/src/utils/apiKeySession.js'
+import { setKeyStoreBackend, getProviderApiKey } from '../../canvas-web/src/utils/apiKeySession.js'
 import { getAdapter } from '../../canvas-web/src/views/playground/protocols/registry.js'
 import { TASK_ID_HEADER, extractMediaResult, normalizeTaskId, MEDIA_RESULT_TYPES } from '../../canvas-web/src/views/playground/protocols/adapter.js'
 import { resolveEndpointPath, isCanvasSubmitEndpointMounted } from '../../canvas-web/src/views/playground/utils/endpointPath.js'
 import { createInputTransformEngine, getNestedValue } from '../../canvas-web/src/utils/inputTransform.js'
 import { mergeEndpointSchema } from '../../canvas-web/src/views/playground/utils/mergeEndpointSchema.js'
+import { settingsStorageName } from './user-scope.js'
+
+/** 单次 run 的用户/Key 上下文（并发跑图互不串号） */
+const runContext = new AsyncLocalStorage()
 
 const applyInputTransform = createInputTransformEngine()
 
@@ -49,27 +54,30 @@ export function createRunEngine({ db, statements, dataDir }) {
   const filesDir = path.join(dataDir, 'files')
   mkdirSync(filesDir, { recursive: true })
 
-  // ── Key 存储后端注入：apiKeySession → settings 表（localStorage 语义）──
+  // ── Key 存储后端注入：apiKeySession → settings 表（按 run 用户隔离）──
   const qSetting = statements.getSetting
+  const readSettingRaw = (name, userId = runContext.getStore()?.userId || null) => {
+    const storageName = settingsStorageName(String(name || ''), userId)
+    let row = qSetting.get(storageName)
+    // 独立版 / 无用户：读未加前缀；有用户时 Key 类绝不回落全局，避免串号
+    if (!row && !userId) row = qSetting.get(String(name || ''))
+    if (!row) return null
+    try {
+      const value = JSON.parse(row.value)
+      return typeof value === 'string' ? value : JSON.stringify(value)
+    } catch {
+      return row.value
+    }
+  }
   setKeyStoreBackend({
-    readRaw: (name) => {
-      const row = qSetting.get(String(name))
-      if (!row) return null
-      try {
-        const value = JSON.parse(row.value)
-        // localStorage 存的是字符串原文：字符串直接返回，对象还原为 JSON 文本
-        return typeof value === 'string' ? value : JSON.stringify(value)
-      } catch {
-        return row.value
-      }
-    },
+    readRaw: (name) => readSettingRaw(name),
     writeRaw: () => {}, // 服务端只读（写入走 /api/settings 镜像）
     removeRaw: () => {},
   })
 
   const q = {
-    putRun: db.prepare(`INSERT INTO runs (id, projectId, nodeId, model, endpointPath, formData, status, taskLink, result, parsedResults, error, createdAt, updatedAt, finishedAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, NULL)`),
+    putRun: db.prepare(`INSERT INTO runs (id, projectId, nodeId, model, endpointPath, formData, status, taskLink, result, parsedResults, error, createdAt, updatedAt, finishedAt, ownerUserId, apiKey)
+      VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, NULL, ?, ?)`),
     getRun: db.prepare('SELECT * FROM runs WHERE id = ?'),
     listActiveRuns: db.prepare("SELECT * FROM runs WHERE status IN ('queued','running','waiting') ORDER BY createdAt"),
     updateRunStatus: db.prepare('UPDATE runs SET status = ?, updatedAt = ? WHERE id = ?'),
@@ -77,13 +85,13 @@ export function createRunEngine({ db, statements, dataDir }) {
     completeRun: db.prepare('UPDATE runs SET status = \'completed\', result = ?, parsedResults = ?, updatedAt = ?, finishedAt = ? WHERE id = ?'),
     setTaskLink: db.prepare('UPDATE runs SET status = \'waiting\', taskLink = ?, updatedAt = ? WHERE id = ?'),
     purgeOldRuns: db.prepare("DELETE FROM runs WHERE finishedAt IS NOT NULL AND finishedAt < ?"),
-    listRunsWithTask: db.prepare("SELECT id, taskLink FROM runs WHERE status = 'waiting'"),
+    listRunsWithTask: db.prepare("SELECT id, taskLink, ownerUserId, apiKey FROM runs WHERE status = 'waiting'"),
   }
 
   const controllers = new Map() // runId → AbortController（同步执行阶段）
 
   const gatewayBase = () => {
-    const raw = qSetting.get('chatfire_canvas_gateway_base')?.value
+    const raw = readSettingRaw('chatfire_canvas_gateway_base')
     try {
       const parsed = JSON.parse(raw || '""')
       return String(parsed || '').replace(/\/$/, '') || PUBLIC_GATEWAY
@@ -92,13 +100,16 @@ export function createRunEngine({ db, statements, dataDir }) {
     }
   }
 
+  /** 优先本次 run 提交的 Key，再读当前用户 settings */
   const globalKey = () => {
-    try { return JSON.parse(qSetting.get('chatfire_canvas_current_key')?.value || '""') || '' } catch { return '' }
+    const ctxKey = String(runContext.getStore()?.apiKey || '').trim()
+    if (ctxKey) return ctxKey
+    try { return JSON.parse(readSettingRaw('chatfire_canvas_current_key') || '""') || '' } catch { return '' }
   }
 
   /** 模型目录覆盖（启停/隐藏/自定义/编辑预设）：settings 表驱动，服务端与浏览器一致 */
   const catalogOverrides = () => {
-    try { return JSON.parse(qSetting.get('chatfire_canvas_catalog')?.value || '{}') } catch { return {} }
+    try { return JSON.parse(readSettingRaw('chatfire_canvas_catalog') || '{}') } catch { return {} }
   }
   const effectiveModels = () => collectModels(catalogOverrides())
 
@@ -108,24 +119,30 @@ export function createRunEngine({ db, statements, dataDir }) {
     overrides: catalogOverrides(),
   })
 
+  const resolveAuthKey = (provider) => {
+    const key = (provider ? getProviderApiKey(provider.id) : '') || globalKey()
+    return String(key || '').trim()
+  }
+
   /** 相对端点路径 → 绝对 URL + 鉴权头（厂商官方优先，网关前缀回退） */
   const resolveTarget = (provider, endpointPath) => {
     let target = endpointPath
     if (provider) target = applyProviderBaseUrl(provider, endpointPath)
+    const key = resolveAuthKey(provider)
     if (/^https?:\/\//.test(target)) {
       const auth = provider
-        ? buildProviderAuthHeaders(provider, getProviderApiKey(provider.id) || globalKey())
-        : { Authorization: `Bearer ${globalKey()}` }
+        ? buildProviderAuthHeaders(provider, key)
+        : (key ? { Authorization: `Bearer ${key}` } : null)
       return { url: target, auth }
     }
     if (provider && target.startsWith(provider.proxyPrefix)) {
       return {
         url: provider.baseUrl + target.slice(provider.proxyPrefix.length),
-        auth: buildProviderAuthHeaders(provider, getProviderApiKey(provider.id) || globalKey()),
+        auth: buildProviderAuthHeaders(provider, key),
       }
     }
     if (GATEWAY_MOUNT_RE.test(target)) {
-      return { url: gatewayBase() + target, auth: { Authorization: `Bearer ${globalKey()}` } }
+      return { url: gatewayBase() + target, auth: key ? { Authorization: `Bearer ${key}` } : null }
     }
     throw new Error(`无法解析端点地址：${endpointPath}`)
   }
@@ -275,8 +292,13 @@ export function createRunEngine({ db, statements, dataDir }) {
     return { resultType, parsedResults, unavailableReason: extraction.unavailableReason || '' }
   }
 
+  const runStoreFromRow = (run) => ({
+    userId: run?.ownerUserId ? String(run.ownerUserId) : null,
+    apiKey: String(run?.apiKey || '').trim(),
+  })
+
   // ── 同步执行（POST 提交 → 提取；异步则登记 taskLink 转 waiting）──
-  const executeRun = async (run) => {
+  const executeRun = async (run) => runContext.run(runStoreFromRow(run), async () => {
     const { id } = run
     const controller = new AbortController()
     controllers.set(id, controller)
@@ -361,10 +383,10 @@ export function createRunEngine({ db, statements, dataDir }) {
     } finally {
       controllers.delete(id)
     }
-  }
+  })
 
   // ── 异步轮询（waiting → completed/failed；预算 2h）──
-  const pollWaitingRun = async (run, attempts = 0) => {
+  const pollWaitingRun = async (run, attempts = 0) => runContext.run(runStoreFromRow(run), async () => {
     const taskLink = JSON.parse(run.taskLink || '{}')
     const taskId = normalizeTaskId(taskLink.taskId)
     if (!taskId) {
@@ -373,9 +395,10 @@ export function createRunEngine({ db, statements, dataDir }) {
     }
     const provider = taskLink.providerId ? getProvider(taskLink.providerId) : null
     const vendorQuery = taskLink.query || null
+    const key = resolveAuthKey(provider)
     const authHeaders = provider
-      ? buildProviderAuthHeaders(provider, getProviderApiKey(provider.id) || globalKey())
-      : { Authorization: `Bearer ${globalKey()}` }
+      ? buildProviderAuthHeaders(provider, key)
+      : (key ? { Authorization: `Bearer ${key}` } : {})
 
     let pollUrl
     if (vendorQuery) {
@@ -437,7 +460,7 @@ export function createRunEngine({ db, statements, dataDir }) {
     if (attempts + 1 >= POLL_MAX_ATTEMPTS) {
       q.failRun.run('任务超时（约 2 小时）仍未完成', nowIso(), nowIso(), run.id)
     }
-  }
+  })
 
   const finishTaskRun = async (run, taskLink, data, provider, authHeaders) => {
     const adapter = getAdapter(taskLink.protocolKey)
@@ -486,10 +509,15 @@ export function createRunEngine({ db, statements, dataDir }) {
 
   // ── 对外 API ──
   return {
-    /** 提交运行：落库 queued → 后台执行；立即返回 runId */
-    submitRun: async ({ projectId = '', nodeId = '', model, endpointPath, formData }) => {
+    /** 提交运行：落库 queued → 后台执行；立即返回 runId（携带用户 Key，禁止串号） */
+    submitRun: async ({ projectId = '', nodeId = '', model, endpointPath, formData, ownerUserId = null, apiKey = '' }) => {
       const id = `run_${Date.now()}_${randomUUID().slice(0, 8)}`
-      q.putRun.run(id, projectId, nodeId, String(model || ''), String(endpointPath || ''), JSON.stringify(formData || {}), 'queued', nowIso(), nowIso())
+      const owner = ownerUserId ? String(ownerUserId) : null
+      const key = String(apiKey || '').trim()
+      q.putRun.run(
+        id, projectId, nodeId, String(model || ''), String(endpointPath || ''),
+        JSON.stringify(formData || {}), 'queued', nowIso(), nowIso(), owner, key || null,
+      )
       // 异步执行，不 await——POST /api/runs 立即返回
       executeRun(q.getRun.get(id)).catch((error) => console.error('[engine] executeRun:', error))
       return id

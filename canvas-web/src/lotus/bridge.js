@@ -6,7 +6,6 @@
  */
 import {
   addApiKey,
-  getCurrentApiKey,
   setCurrentApiKey,
   setProviderApiKey,
   setProviderBaseUrl,
@@ -96,7 +95,7 @@ function mapLotusProvider(provider) {
 }
 
 /**
- * 启动桥接：优先 Real-API；仅在本地尚无当前 Key 时写入，避免覆盖用户已选手动配置。
+ * 启动桥接：始终同步当前用户的 Real-API / 莲花渠道 Key（每人不同，禁止被全局镜像串号）。
  * 始终刷新渠道列表供设置页切换。
  */
 export async function bridgeLotusAiConfigs() {
@@ -155,19 +154,13 @@ export async function bridgeLotusAiConfigs() {
     channels.find((c) => c.isRealApi) ||
     (accountKey ? { apiKey: accountKey, baseUrl: accountBase, name: 'Real-API', isRealApi: true } : null)
 
-  // 默认网关模式；若用户已显式切到 official 且已有 Key，不强制改回
-  const mode = getCatalogMode()
-  const hasKey = !!getCurrentApiKey()
+  // 始终跟随莲花项目 Real-API Key（每人不同）；勿被画布全局/别人镜像覆盖
   const gateway = getGatewayBaseUrl()
 
   if (realChannel) {
-    if (!hasKey) {
-      applyLotusChannel(realChannel, { asGateway: true })
-    } else if (mode === 'gateway' && (!gateway || gateway === PUBLIC_API_BASE_URL || isRealApiBase(gateway))) {
-      // 已有 Key 但网关地址未落到 Real-API 时，仅校正 base（不改 Key）
-      if (!isRealApiBase(gateway)) setGatewayBaseUrl(realChannel.baseUrl || PUBLIC_API_BASE_URL)
-    }
-  } else if (mode === 'gateway' && !gateway) {
+    // Real-API 账号始终写入当前 Key（覆盖镜像里可能串来的别人 Key）
+    applyLotusChannel(realChannel, { asGateway: true })
+  } else if (getCatalogMode() === 'gateway' && !gateway) {
     setGatewayBaseUrl(PUBLIC_API_BASE_URL)
   }
 

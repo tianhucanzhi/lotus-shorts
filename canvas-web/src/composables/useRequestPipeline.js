@@ -395,6 +395,8 @@ export function useRequestPipeline({ getNestedValue, wait = defaultWait }) {
       const { runId } = await submitRunToServer({
         model: model?.name || '',
         endpointPath: endpoint?.path || '',
+        // 跟当前用户选中的项目 Key 走（服务端不再用全局 settings 兜底串号）
+        apiKey: apiKey || '',
         // __modelRecord：服务端目录可能尚无莲花配置模型，附带完整快照供执行
         formData: model ? { ...formData, __modelRecord: model } : formData,
       })
