@@ -1,18 +1,8 @@
-# 在 GitHub 托管的 macOS 上打莲花短剧桌面版 dmg（未签名）
-# 触发：Actions 页手动 Run workflow，或推送到该文件改动时
+# 在 GitHub 托管的 macOS 上打莲花短剧桌面版 dmg（未签名，不自动发 Release）
 name: Desktop macOS
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'desktop/**'
-      - '.github/workflows/desktop-mac.yml'
-      - 'frontend/**'
-      - 'canvas-web/**'
-      - 'backend/**'
-      - 'canvas-server/**'
-      - 'shared/**'
 
 concurrency:
   group: desktop-mac-${{ github.ref }}
@@ -23,10 +13,10 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 120
     env:
-      # 未配置 Apple 签名时禁止自动发现证书，避免 CI 失败
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      # electron-builder 上传/发版用；仅本地产物可继续用 GITHUB_TOKEN
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # 禁止 electron-builder 因检测到 token 去发 GitHub Release
+      GH_TOKEN: ''
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
       - name: Checkout
@@ -70,9 +60,22 @@ jobs:
         working-directory: canvas-web
         run: npm run build
 
-      - name: Build macOS dmg / zip
+      # 拆开 dist，失败时 Actions 日志能直接看到卡在哪一步
+      - name: Bundle backend
         working-directory: desktop
-        run: npm run dist
+        run: npm run build:backend
+
+      - name: Bundle Electron main
+        working-directory: desktop
+        run: npm run build:main
+
+      - name: Prepare desktop resources
+        working-directory: desktop
+        run: node scripts/prepare-resources.mjs
+
+      - name: electron-builder mac
+        working-directory: desktop
+        run: npx electron-builder --mac --publish never
 
       - name: List release artifacts
         working-directory: desktop/release
