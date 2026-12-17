@@ -73,7 +73,7 @@ function platformKey(): string {
 
 /** 已安装 app 的 .app 路径（仅 macOS、打包态有效） */
 function installedAppBundle(): string {
-  // process.execPath = .../LotusShorts.app/Contents/MacOS/LotusShorts
+  // process.execPath = .../<App>.app/Contents/MacOS/<exec>
   return path.resolve(path.dirname(process.execPath), '..', '..')
 }
 
@@ -178,10 +178,10 @@ async function doDownload(): Promise<UpdateState> {
 function describeApplyError(err: unknown): string {
   const e = err as NodeJS.ErrnoException
   if (e?.code === 'EPERM' || e?.code === 'EACCES') {
-    return `系统权限不足（${e.code}）：请在 系统设置 → 隐私与安全性 → App 管理 中允许 LotusShorts 后重试；或下载最新 dmg 覆盖安装（数据不受影响）`
+    return `系统权限不足（${e.code}）：请在 系统设置 → 隐私与安全性 → App 管理 中允许「Lotus-AI短剧」后重试；或下载最新 dmg 覆盖安装（数据不受影响）`
   }
   if (e?.code === 'EROFS') {
-    return '应用正运行在只读位置（可能直接在 dmg 挂载卷里），请先把 LotusShorts 拖入「应用程序」再更新'
+    return '应用正运行在只读位置（可能直接在 dmg 挂载卷里），请先把「Lotus-AI短剧」拖入「应用程序」再更新'
   }
   return e?.message || String(err)
 }
@@ -200,8 +200,11 @@ async function doApply(): Promise<void> {
       await new Promise<void>((resolve, reject) => {
         execFile('unzip', ['-q', '-o', downloaded, '-d', tmpExtract], err => (err ? reject(err) : resolve()))
       })
-      const newApp = path.join(tmpExtract, 'LotusShorts.app')
-      if (!fs.existsSync(newApp)) throw new Error('更新包内容异常（未找到 LotusShorts.app）')
+      const newApp =
+        ['Lotus-AI短剧.app', 'LotusShorts.app']
+          .map((name) => path.join(tmpExtract, name))
+          .find((p) => fs.existsSync(p))
+      if (!newApp) throw new Error('更新包内容异常（未找到 .app）')
 
       const oldBundle = `${bundle}.old`
       fs.rmSync(oldBundle, { recursive: true, force: true })

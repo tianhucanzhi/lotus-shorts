@@ -1,5 +1,7 @@
 appId: com.lotus.shorts
-productName: LotusShorts
+# 与 Helper / CFBundleName 必须一致；.app 与图标下名称均为「Lotus-AI短剧」
+# 安装包文件名仍由 afterAllArtifactBuild 改回 LotusShorts-*（ASCII，方便下载/COS）
+productName: Lotus-AI短剧
 directories:
   output: release
   buildResources: build
@@ -26,6 +28,7 @@ extraResources:
 npmRebuild: true
 # win 交叉打包修复：宿主机（mac）下载的原生预编译是 Mach-O，afterPack 换入官方 win32 .node
 afterPack: scripts/after-pack.mjs
+afterAllArtifactBuild: scripts/rename-artifacts.mjs
 mac:
   target:
     - target: dmg
@@ -37,10 +40,9 @@ mac:
   # 先出未签名包：正式分发需 Apple Developer 签名 + notarize（配置位已留）
   identity: null
   icon: assets/icon.icns
-  # Dock / Finder 图标下显示名（.app 包名仍为 LotusShorts，避免打断更新路径）
+  # 勿再单独覆盖 CFBundleName：须与 productName / Helper 目录名一致，否则秒崩
   extendInfo:
     CFBundleDisplayName: Lotus-AI短剧
-    CFBundleName: Lotus-AI短剧
 
 # dmg 窗口内置「修复已损坏」双击脚本：未签名包被浏览器打上 quarantine 后
 # Gatekeeper 误报"已损坏"，用户拖完 app 双击该脚本即自动 xattr -cr
@@ -64,6 +66,7 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
+  artifactName: LotusShorts Setup ${version}.${ext}
   # 桌面 / 开始菜单图标下显示名
   shortcutName: Lotus-AI短剧
   uninstallDisplayName: Lotus-AI短剧
