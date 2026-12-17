@@ -192,9 +192,37 @@ function openaiThinkingOffPatch(): Record<string, any> {
   }
 }
 
-function createThinkingOffFetch(providerName: string, baseURL: string): typeof fetch | undefined {
+/** Claude 5.x（含 Opus/Sonnet/Fable）：thinking.type 由模型托管，注入 type:disabled 会 400 */
+function isClaudeModel(modelName: string) {
+  return /\bclaude\b/i.test(modelName)
+}
+
+/**
+ * 强制推理模型（如 gpt-6.x-astra）：关思考 / reasoning_effort=none 会 400
+ * 「Reasoning is mandatory for this endpoint and cannot be disabled.」
+ */
+function isMandatoryReasoningModel(modelName: string) {
+  return /astra/i.test(modelName)
+}
+
+/**
+ * Claude 只能改 thinking.display；用 omitted 避免把 reasoning 文本塞进多轮。
+ * （仍可能带 reasoning_signature，比整段 reasoning_content 轻）
+ */
+function claudeThinkingPatch(): Record<string, any> {
+  return { thinking: { display: 'omitted' } }
+}
+
+function createThinkingOffFetch(
+  providerName: string,
+  baseURL: string,
+  modelName: string,
+): typeof fetch | undefined {
   if (!thinkingOffEnabled || isOfficialTextHost(baseURL)) return undefined
+  // 强制推理模型：整段关思考补丁都跳过，只保留外层的 stream=false 等兼容补丁
+  if (isMandatoryReasoningModel(modelName)) return undefined
   const openaiPatch = openaiThinkingOffPatch()
+  const claude = isClaudeModel(modelName)
 
   return async (input: any, init?: any) => {
     try {
@@ -214,13 +242,37 @@ function createThinkingOffFetch(providerName: string, baseURL: string): typeof f
           }
           init = { ...init, body: JSON.stringify(body) }
         } else if (Array.isArray(body?.messages)) {
-          // OpenAI 兼容格式
-          Object.assign(body, openaiPatch)
+          // OpenAI 兼容格式：Claude 与 DeepSeek/Qwen 关思考参数互斥，按模型分流
+          if (claude) Object.assign(body, claudeThinkingPatch())
+          else Object.assign(body, openaiPatch)
           init = { ...init, body: JSON.stringify(body) }
         }
       }
     } catch { /* 解析失败则原样透传 */ }
     return fetch(input, init)
+  }
+}
+
+/**
+ * Real-API 等中转对部分模型（gpt-5.x / gemini-4 等）在未显式 stream=false 时默认 SSE。
+ * AI SDK doGenerate 期望 JSON chat.completion，收到 data: 行会报 Invalid JSON response。
+ * 流式请求（stream===true）原样保留。
+ */
+function createForceJsonFetch(providerName: string, inner?: typeof fetch): typeof fetch {
+  const base = inner || fetch
+  return async (input: any, init?: any) => {
+    try {
+      if (init?.body && typeof init.body === 'string') {
+        const body = JSON.parse(init.body)
+        if (providerName === 'gemini' && Array.isArray(body?.contents)) {
+          // Gemini 原生 generateContent 无此问题
+        } else if (Array.isArray(body?.messages) && body.stream !== true) {
+          body.stream = false
+          init = { ...init, body: JSON.stringify(body) }
+        }
+      }
+    } catch { /* 解析失败则原样透传 */ }
+    return base(input, init)
   }
 }
 
@@ -311,11 +363,14 @@ async function getModel(fileModel: string | undefined, modelOverride?: string, t
     })
   }
 
-  // 叠加请求补丁：thinking-off（非官方端点）+ 配置温度 + 输出上限（非官方 OpenAI）
-  const thinkingOffFetch = createThinkingOffFetch(providerName, resolvedBaseURL)
+  // 叠加请求补丁：thinking-off（非官方端点）+ 强制非流 JSON + 配置温度 + 输出上限（非官方 OpenAI）
+  const thinkingOffFetch = createThinkingOffFetch(providerName, resolvedBaseURL, modelName)
+  const jsonFetch = isOfficialTextHost(resolvedBaseURL)
+    ? thinkingOffFetch
+    : createForceJsonFetch(providerName, thinkingOffFetch)
   const tempFetch = temperature !== null
-    ? createTemperatureFetch(providerName, temperature, thinkingOffFetch)
-    : thinkingOffFetch
+    ? createTemperatureFetch(providerName, temperature, jsonFetch)
+    : jsonFetch
   const fetchImpl = isOfficialOpenAIHost(resolvedBaseURL)
     ? tempFetch
     : createMaxTokensFetch(providerName, tempFetch)
