@@ -17,9 +17,10 @@ export interface AgentPromptFile {
 }
 
 const fsm = () => skillsManagerWorkspace.filesystem!
-/** prompt 文件路径；lang 为 en/ja/ko 时返回语言变体（<type>.<lang>.md），zh/空为基础版 */
-export const promptFilePath = (agentType: string, lang?: string | null) =>
-  `prompts/${agentType}${lang && lang !== 'zh' ? `.${lang}` : ''}.md`
+/** prompt 文件路径；lang 为 en/ja/ko 时返回语言变体（<type>.<lang>.md），zh/空为基础版。
+ *  userId 有值时为该用户的私有副本（prompts/users/<userId>/...），不影响其他用户 */
+export const promptFilePath = (agentType: string, lang?: string | null, userId?: number | null) =>
+  `prompts/${userId ? `users/${userId}/` : ''}${agentType}${lang && lang !== 'zh' ? `.${lang}` : ''}.md`
 
 /** 解析 prompt 文件（frontmatter 仅支持 name/model 两个标量字段，无需 yaml 依赖） */
 export function parsePromptFile(raw: string): AgentPromptFile {
@@ -57,19 +58,31 @@ async function readPromptFile(path: string): Promise<AgentPromptFile | null> {
   }
 }
 
-/** 读取基础版（中文）prompt 文件 — model 字段永远只从基础版解析，避免多语言文件漂移 */
-export function loadBasePromptFile(agentType: string): Promise<AgentPromptFile | null> {
+/** 仅读取指定用户（或共享版）某语言的文件本身，不做任何回退 */
+export function readOwnPromptFile(agentType: string, lang?: string | null, userId?: number | null): Promise<AgentPromptFile | null> {
+  return readPromptFile(promptFilePath(agentType, lang, userId))
+}
+
+/** 读取基础版（中文）prompt 文件 — model 字段永远只从基础版解析，避免多语言文件漂移。
+ *  用户私有基础版优先，缺失回退共享基础版 */
+export async function loadBasePromptFile(agentType: string, userId?: number | null): Promise<AgentPromptFile | null> {
+  if (userId) {
+    const own = await readPromptFile(promptFilePath(agentType, null, userId))
+    if (own) return own
+  }
   return readPromptFile(promptFilePath(agentType))
 }
 
 /**
  * 读取 Agent 的 prompt 文件；lang 非 zh 时优先语言变体（<type>.<lang>.md），缺失回退基础版。
+ * 回退顺序：用户语言变体 → 共享语言变体 → 用户基础版 → 共享基础版。
  * 变体的 model 字段无效：返回时 model 始终取基础版的值。
  */
-export async function loadAgentPromptFile(agentType: string, lang?: string | null): Promise<AgentPromptFile | null> {
-  const base = await loadBasePromptFile(agentType)
+export async function loadAgentPromptFile(agentType: string, lang?: string | null, userId?: number | null): Promise<AgentPromptFile | null> {
+  const base = await loadBasePromptFile(agentType, userId)
   if (!lang || lang === 'zh') return base
-  const localized = await readPromptFile(promptFilePath(agentType, lang))
+  const localized = (userId ? await readPromptFile(promptFilePath(agentType, lang, userId)) : null)
+    || await readPromptFile(promptFilePath(agentType, lang))
   if (!localized) return base
   return { ...localized, model: base?.model || '' }
 }

@@ -17,7 +17,7 @@ import { imagePromptTools } from './tools/image-prompt-tools.js'
 import { loadAgentSkills, skillWorkspaces } from './skills.js'
 import { loadAgentPromptFile, loadBasePromptFile } from './prompts.js'
 import { buildLanguageDirective } from './language.js'
-import { getContentLanguageFromRC } from './context.js'
+import { getContentLanguageFromRC, getUserIdFromRC } from './context.js'
 
 // Default prompts (used when workspace/prompts/<type>.md 文件缺失时兜底)
 export const DEFAULT_PROMPTS: Record<string, { name: string; instructions: string }> = {
@@ -409,9 +409,9 @@ function buildInstructions(type: string) {
   return async ({ requestContext }: { requestContext?: RequestContext }) => {
     const defaults = DEFAULT_PROMPTS[type]
     const lang = getContentLanguageFromRC(requestContext)
-    const promptFile = await loadAgentPromptFile(type, lang)
+    const promptFile = await loadAgentPromptFile(type, lang, getUserIdFromRC(requestContext))
     const baseInstructions = promptFile?.instructions || defaults.instructions
-    const skillInstructions = await loadAgentSkills(type, lang)
+    const skillInstructions = await loadAgentSkills(type, lang, getUserIdFromRC(requestContext))
     const languageDirective = buildLanguageDirective(lang)
     return [baseInstructions, skillInstructions, languageDirective]
       .filter(Boolean)
@@ -423,7 +423,7 @@ function buildInstructions(type: string) {
  *  （model 只认基础版 prompts/<type>.md，语言变体不参与 model 解析） */
 function buildModel(type: string) {
   return async ({ requestContext }: { requestContext?: RequestContext }) => {
-    const promptFile = await loadBasePromptFile(type)
+    const promptFile = await loadBasePromptFile(type, getUserIdFromRC(requestContext))
     const modelOverride = requestContext?.get('modelOverride' as never) as string | undefined
     const textConfigId = requestContext?.get('textConfigId' as never) as number | undefined
     return getModel(promptFile?.model || undefined, modelOverride, textConfigId)

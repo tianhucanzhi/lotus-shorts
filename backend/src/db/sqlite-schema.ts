@@ -7,6 +7,7 @@
 import type Database from 'better-sqlite3'
 import {
   REAL_API_TEXT_MODELS,
+  REAL_API_REMOVED_TEXT_MODELS,
   REAL_API_IMAGE_MODELS,
   REAL_API_VIDEO_MODELS,
   mergeRealApiModels,
@@ -499,10 +500,15 @@ function migrateRealApiMediaModels(sqlite: Database.Database) {
     image: REAL_API_IMAGE_MODELS,
     video: REAL_API_VIDEO_MODELS,
   } as const
+  const removedByKind = {
+    text: REAL_API_REMOVED_TEXT_MODELS,
+    image: [] as string[],
+    video: [] as string[],
+  } as const
   for (const row of rows) {
     const kind = (['text', 'image', 'video'] as const).find((k) => isRealApiServiceConfig(row, k))
     if (!kind) continue
-    const { next, changed } = mergeRealApiModels(parseModelList(row.model), recommendedByKind[kind])
+    const { next, changed } = mergeRealApiModels(parseModelList(row.model), recommendedByKind[kind], removedByKind[kind])
     if (!changed) continue
     update.run(JSON.stringify(next), ts, row.id)
     if (kind === 'text') textPatched += 1

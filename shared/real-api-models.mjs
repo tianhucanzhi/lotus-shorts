@@ -6,14 +6,14 @@
 /** @type {string[]} 顺序对齐 Real-API 模型大厅「文本对话」priority（高→低） */
 export const REAL_API_TEXT_MODELS = [
   'deepseek-v4.1-flash',
-  'deepseek-v4-flash',
+  'deepseek-v4.1-flash-1214',
   'deepseek-v4-pro',
   'gpt-6.3-astra',
-  'gpt-6.2-astra',
   'gpt-6-astra',
   'claude fable 5.2',
   'claude opus 5.5',
   'gemini-4-hydrogen',
+  'gemini-4-neon',
   'qwen4-max',
   'qwen3.8-flash',
   'qwen3.8-max',
@@ -25,12 +25,19 @@ export const REAL_API_TEXT_MODELS = [
   'gemini-3.8-flash',
   'grok-4.7',
   'kimi-k3',
+  'MiniMax-M4',
+  'claude sonnet 5',
+  'gemini-3.1-pro-preview',
+]
+
+/** Real-API 已下线的文本模型：存量用户合并时同步移除 */
+export const REAL_API_REMOVED_TEXT_MODELS = [
+  'deepseek-v4-flash',
+  'gpt-6.2-astra',
   'minimax-m3',
   'gpt-5.4-mini',
   'gpt-5.4-nano',
-  'claude sonnet 5',
   'gpt-5.3-codex',
-  'gemini-3.1-pro-preview',
 ]
 
 /** @type {string[]} */
@@ -78,14 +85,17 @@ export const REAL_API_MODEL_ALIASES = {
 /**
  * 合并推荐模型与存量列表：
  * - 推荐模型按官方顺序排在前面
- * - 用户额外模型（不在推荐里）保留在后面
+ * - removed 中已下线的官方模型同步移除
+ * - 用户额外模型（不在推荐且不在 removed 里）保留在后面
  * - 已知别名归一，避免新旧名并存
  * @param {string[]} existing
  * @param {string[]} recommended
+ * @param {string[]} [removed]
  * @returns {{ next: string[], changed: boolean }}
  */
-export function mergeRealApiModels(existing, recommended) {
+export function mergeRealApiModels(existing, recommended, removed = []) {
   const alias = REAL_API_MODEL_ALIASES
+  const removedSet = new Set((removed || []).map((m) => String(m || '').trim().toLowerCase()).filter(Boolean))
   const normalize = (m) => {
     const raw = String(m || '').trim()
     if (!raw) return ''
@@ -100,7 +110,7 @@ export function mergeRealApiModels(existing, recommended) {
     if (!m || prevSeen.has(m)) continue
     prevSeen.add(m)
     prevNorm.push(m)
-    if (!recommended.includes(m)) extras.push(m)
+    if (!recommended.includes(m) && !removedSet.has(m.toLowerCase())) extras.push(m)
   }
 
   const out = []

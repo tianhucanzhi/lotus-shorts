@@ -101,40 +101,105 @@ function stripFrontmatter(raw: string): string {
   return (m ? raw.slice(m[0].length) : raw).trim()
 }
 
-/** 读取技能的语言变体正文（SKILL.<lang>.md，直读绕缓存永远最新）；不存在返回 null */
-async function readLocalizedSkill(relPath: string, lang: string): Promise<string | null> {
+/**
+ * 用户私有技能：workspace/user-skills/<userId>/<skillId>/SKILL[.<lang>].md
+ * 不放在 skills/ 下，避免被 scanSkillPaths 当成共享技能注册。
+ * 同 id 时覆盖共享技能（只对该用户生效）；共享里没有的 id 即该用户自建技能。
+ */
+const USER_SKILLS_DIR = path.join(WORKSPACE_DIR, 'user-skills')
+
+const skillFileName = (lang?: string | null) => `SKILL${lang && lang !== 'zh' ? `.${lang}` : ''}.md`
+
+/** 共享技能文件（相对 workspace 根） */
+export const sharedSkillFile = (id: string, lang?: string | null) => `skills/${id}/${skillFileName(lang)}`
+/** 用户私有技能文件（相对 workspace 根） */
+export const userSkillFile = (userId: number, id: string, lang?: string | null) =>
+  `user-skills/${userId}/${id}/${skillFileName(lang)}`
+
+/** 扫描某用户私有技能 id 列表（含 SKILL.md 的目录，相对其用户根） */
+export function scanUserSkillIds(userId: number): string[] {
+  const root = path.join(USER_SKILLS_DIR, String(userId))
+  const found: string[] = []
+  const walk = (dir: string, prefix: string) => {
+    if (!fs.existsSync(dir)) return
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+      const full = path.join(dir, entry.name)
+      if (fs.existsSync(path.join(full, 'SKILL.md'))) found.push(rel)
+      walk(full, rel)
+    }
+  }
+  walk(root, '')
+  return found
+}
+
+/** 删除用户私有技能某目录下的 SKILL*.md（不动子技能目录）；目录空了顺带删掉 */
+export function removeUserSkillFiles(userId: number, id: string): boolean {
+  const dir = path.join(USER_SKILLS_DIR, String(userId), ...id.split('/'))
+  if (!fs.existsSync(dir)) return false
+  let removed = false
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isFile() && /^SKILL(\.[a-z]+)?\.md$/.test(entry.name)) {
+      fs.rmSync(path.join(dir, entry.name), { force: true })
+      removed = true
+    }
+  }
+  if (!fs.readdirSync(dir).length) fs.rmSync(dir, { recursive: true, force: true })
+  return removed
+}
+
+/** 读取原文（含 frontmatter）；不存在返回 null */
+export async function readWorkspaceText(relPath: string): Promise<string | null> {
   const fsm = skillsManagerWorkspace.filesystem!
-  const p = `skills/${relPath}/SKILL.${lang}.md`
   try {
-    if (!await fsm.exists(p)) return null
-    const body = stripFrontmatter(String(await fsm.readFile(p, { encoding: 'utf-8' })))
-    return body || null
+    if (!await fsm.exists(relPath)) return null
+    return String(await fsm.readFile(relPath, { encoding: 'utf-8' }))
   } catch {
     return null
   }
 }
 
-/** 读取 Agent 专属技能全文（经 workspace.skills API，保持原注入格式）
+/**
+ * 技能有效文件候选（按优先级）：
+ * 用户语言变体 → 共享语言变体 → 用户基础版 → 共享基础版
+ */
+export function skillFileCandidates(id: string, lang?: string | null, userId?: number | null): string[] {
+  const localized = Boolean(lang && lang !== 'zh')
+  const out: string[] = []
+  if (localized) {
+    if (userId) out.push(userSkillFile(userId, id, lang))
+    out.push(sharedSkillFile(id, lang))
+  }
+  if (userId) out.push(userSkillFile(userId, id))
+  out.push(sharedSkillFile(id))
+  return out
+}
+
+/** 读取 Agent 专属技能全文
  *  AGENT_SKILL_MAP 的目录按前缀匹配：目录自身及其子目录下所有 SKILL.md 都会注入，
  *  因此设置页新建的子技能（如 storyboard-breaker/xxx）无需改代码即可生效。
- *  lang 非 zh 时逐技能优先 SKILL.<lang>.md，缺失回退基础版（中文） */
-export async function loadAgentSkills(agentType: string, lang?: string | null): Promise<string> {
-  const workspace = skillWorkspaces[agentType]
+ *  lang 非 zh 时逐技能优先 SKILL.<lang>.md，缺失回退基础版（中文）；
+ *  userId 有值时该用户的私有版本优先，并追加该用户自建的技能 */
+export async function loadAgentSkills(agentType: string, lang?: string | null, userId?: number | null): Promise<string> {
   const prefixes = AGENT_SKILL_MAP[agentType] || []
-  if (!workspace || !prefixes.length) return ''
+  if (!prefixes.length) return ''
 
-  const allPaths = scanSkillPaths().map(p => p.replace(/^skills\//, ''))
-  const relPaths = allPaths.filter(p =>
-    prefixes.some(prefix => p === prefix || p.startsWith(prefix + '/')))
+  const matches = (p: string) => prefixes.some(prefix => p === prefix || p.startsWith(prefix + '/'))
+  const relPaths = scanSkillPaths().map(p => p.replace(/^skills\//, '')).filter(matches)
+  if (userId) {
+    for (const id of scanUserSkillIds(userId)) {
+      if (matches(id) && !relPaths.includes(id)) relPaths.push(id)
+    }
+  }
 
-  const useLocalized = Boolean(lang && lang !== 'zh')
   const contents: string[] = []
   for (const relPath of relPaths) {
-    let body: string | null | undefined
-    if (useLocalized) body = await readLocalizedSkill(relPath, lang!)
-    if (!body) {
-      const skill = await workspace.skills?.get(`skills/${relPath}`)
-      body = skill?.instructions?.trim()
+    let body: string | null = null
+    for (const candidate of skillFileCandidates(relPath, lang, userId)) {
+      const raw = await readWorkspaceText(candidate)
+      body = raw ? stripFrontmatter(raw) || null : null
+      if (body) break
     }
     if (body) contents.push(formatSkillSection(relPath, body))
   }

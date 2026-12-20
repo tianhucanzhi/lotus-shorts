@@ -4,6 +4,7 @@
  */
 import { RequestContext } from '@mastra/core/request-context'
 import { getContentLanguage, type ContentLanguage } from '../services/app-settings.js'
+import { getRequestUserId } from '../services/request-context.js'
 
 export interface AgentRequestContextValues {
   episodeId: number
@@ -12,6 +13,8 @@ export interface AgentRequestContextValues {
   textConfigId?: number
   /** AI 内容语言；缺省时读全局设置（app_settings.content_language） */
   language?: ContentLanguage
+  /** 当前用户：决定读取哪份私有提示词；缺省取请求上下文里的登录用户 */
+  userId?: number | null
 }
 
 export function buildAgentRequestContext(values: AgentRequestContextValues): RequestContext<AgentRequestContextValues> {
@@ -23,7 +26,14 @@ export function buildAgentRequestContext(values: AgentRequestContextValues): Req
   // 语言在构建处统一解析：4 条链路（chat/提取/图片提示词/视频提示词）都经过这里，
   // 全局设置一处生效；显式传入 values.language 可按请求覆盖
   rc.set('language', values.language ?? getContentLanguage())
+  const userId = values.userId ?? getRequestUserId()
+  if (userId) rc.set('userId', userId)
   return rc
+}
+
+export function getUserIdFromRC(requestContext: RequestContext | undefined): number | null {
+  const v = requestContext?.get('userId' as never)
+  return typeof v === 'number' ? v : getRequestUserId()
 }
 
 export function getEpisodeId(requestContext: RequestContext | undefined): number | null {
