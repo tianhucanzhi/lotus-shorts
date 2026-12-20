@@ -31,7 +31,7 @@ The space must be **readable, consistent, and reusable**:
 - **Midground**: the scene's main space and core set dressing (assembly line, beds, counter)
 - **Background**: the extension of the space (distant walls, windows, corridors, city skyline)
 - **Entrances/exits**: the position and style of doors, stairs, and passages must be explicit (e.g. "an iron door on the left of the frame") — this is the basis for staging character entrances and exits in later shots
-- **Floor and walls**: make material, color, and condition specific (e.g. "oil stains on the concrete floor", "mottled lime plaster on the walls")
+- **Floor and walls**: make material, color, and condition specific (e.g. "light wood-grain flooring", "plain white painted walls")
 - **Key set dressing**: write 2-4 core pieces and their **fixed relative positions** (e.g. "the assembly line runs along the wall, ending at the bar counter"); the left-right/near-far relationships among pieces must be self-consistent — do not just list item names
 
 ## People (Hard Rule · Highest Priority)

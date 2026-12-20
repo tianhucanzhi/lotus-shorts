@@ -103,6 +103,8 @@ export type StyleSubject = 'character' | 'scene' | 'prop'
 const CHAR_CLAUSE_RE =
   /\b(character|characters|person|people|human|humans|actor|actress|idol|face|faces|facial|eyes|eye|skin|pores?|anatomy|proportions?|portrait|hair|hairs|brow|brows|lip|lips|makeup|freckles?|body|bodies|chibi|cast|costume|costumes|outfit|outfits|clothing|fashion|apparel|garment|silhouette)\b|角色|人物|人脸|皮肤|大眼|五官|发型|身材|演员|服饰|服装/i
 
+const PHOTOREAL_RE = /live-action|photograph|photorealis/i
+
 /**
  * 按主体类型裁剪视觉风格前缀。
  * 角色保留完整风格；场景/道具去掉人物五官/服饰等描述，并补上「不要出人」约束，
@@ -116,11 +118,15 @@ export function adaptStylePromptForSubject(
   if (!raw) return ''
   if (subject === 'character') return raw
 
-  const kept = raw
+  const clauses = raw
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
     .filter((clause) => !CHAR_CLAUSE_RE.test(clause))
+  const photoReal = clauses.some((c) => !/^avoid\b/i.test(c) && PHOTOREAL_RE.test(c))
+  const kept = subject === 'scene' && photoReal
+    ? clauses.filter((c) => !/film grain/i.test(c))
+    : clauses
 
   let base = kept.join(', ').replace(/,\s*,/g, ', ').replace(/^,\s*|,\s*$/g, '').trim()
   if (!base) {
@@ -136,8 +142,15 @@ export function adaptStylePromptForSubject(
     ].join(', ')
   }
 
-  return [
+  const parts = [
     base,
     'empty establishing environment shot with no people and no characters visible',
-  ].join(', ')
+  ]
+  if (photoReal) {
+    parts.push('clean neutral white balance with true-to-life colors, avoid yellow or sepia color cast, avoid faded vintage photo look')
+    if (/\b(modern|contemporary)\b/i.test(raw)) {
+      parts.push('well-maintained present-day condition, avoid peeling stained grimy dilapidated decay unless explicitly described')
+    }
+  }
+  return parts.join(', ')
 }
