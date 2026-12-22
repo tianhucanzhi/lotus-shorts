@@ -70,14 +70,14 @@
           <div class="section-title-wrap">
             <h2 class="section-title">{{ sec.title }}</h2>
             <span class="section-count">{{ sec.items.length }}</span>
+            <button
+              v-if="sec.isSample"
+              type="button"
+              class="section-toggle"
+              @click="sampleCollapsed = !sampleCollapsed"
+            >{{ sampleCollapsed ? '展开示例' : '收起示例' }}</button>
             <span v-if="sec.hint" class="section-hint">{{ sec.hint }}</span>
           </div>
-          <button
-            v-if="sec.isSample"
-            type="button"
-            class="section-toggle"
-            @click="sampleCollapsed = !sampleCollapsed"
-          >{{ sampleCollapsed ? '展开示例' : '收起示例' }}</button>
         </div>
         <div v-if="!sec.isSample || !sampleCollapsed" class="project-grid">
           <article
@@ -104,7 +104,7 @@
           <span v-else class="cover-initial">{{ coverInitial(d) }}</span>
           <span v-if="isSampleProject(d)" class="cover-sample">{{ t('index.sampleBadge') }}</span>
           <span v-if="d.aspect_ratio && d.aspect_ratio !== 'adaptive'" class="cover-ratio">{{ d.aspect_ratio }}</span>
-          <div class="status-wrap" @click.stop>
+          <div v-if="!isSampleProject(d)" class="status-wrap" @click.stop>
             <AppMenu
               :open="statusMenuId === d.id"
               placement="bottom-start"
