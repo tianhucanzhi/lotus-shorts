@@ -622,4 +622,32 @@ function onDrop(targetIdx: number) {
 @media (max-width: 960px) {
   .beats-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 768px) {
+  .curve-card { padding: 12px; }
+  .curve-hint { display: none; }
+  .curve-svg-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .curve-svg { min-width: 520px; }
+  .curve-tooltip {
+    position: static;
+    max-width: none;
+    margin-top: 8px;
+  }
+  .beats-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .bt-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .bt-actions .btn { justify-content: center; }
+  .beat-card { padding: 11px; }
+  .beat-head { flex-wrap: wrap; gap: 6px; }
+  .beat-foot { flex-wrap: wrap; gap: 8px; }
+}
 </style>

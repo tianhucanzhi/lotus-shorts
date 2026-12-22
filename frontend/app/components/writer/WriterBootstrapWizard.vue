@@ -86,8 +86,20 @@
               :key="n"
               type="button"
               :class="['mini-chip', { active: form.episodeCount === n }]"
-              @click="form.episodeCount = n; if (form.paywallEpisode > n) form.paywallEpisode = Math.min(10, n)"
+              @click="setEpisodeCount(n)"
             >{{ n }} 集</button>
+            <div class="custom-num-wrap">
+              <input
+                v-model.number="form.episodeCount"
+                type="number"
+                min="1"
+                max="120"
+                class="custom-num-input"
+                placeholder="自定义"
+                @change="setEpisodeCount(form.episodeCount)"
+              />
+              <span>集</span>
+            </div>
           </div>
         </div>
         <div class="param-item">
@@ -98,8 +110,20 @@
               :key="d"
               type="button"
               :class="['mini-chip', { active: form.episodeDuration === d }]"
-              @click="form.episodeDuration = d"
+              @click="setEpisodeDuration(d)"
             >{{ d }} 秒</button>
+            <div class="custom-num-wrap">
+              <input
+                v-model.number="form.episodeDuration"
+                type="number"
+                min="15"
+                max="300"
+                class="custom-num-input"
+                placeholder="自定义"
+                @change="setEpisodeDuration(form.episodeDuration)"
+              />
+              <span>秒</span>
+            </div>
           </div>
         </div>
         <div class="param-item">
@@ -227,7 +251,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import {
   BookOpen,
   FilePlus2,
@@ -247,6 +271,8 @@ import { toastError } from '~/composables/useToast'
 const props = defineProps<{
   dramaId: number
   dramaTitle: string
+  dramaStyle?: string
+  dramaDescription?: string
   model?: string
   configId?: number
   loading?: boolean
@@ -270,9 +296,9 @@ const modes = [
 
 const tracks = [
   '重生逆袭', '霸总甜宠', '都市爽剧', '古风权谋',
-  '穿越大男主', '仙侠玄幻', '宫斗宅斗', '都市悬疑',
-  '末世求生', '科幻机甲', 'AI漫剧', '年代家庭',
-  '校园青春', '战神归来', '职场商战', '萌宝神医',
+  '民国谍战', '穿越大男主', '仙侠玄幻', '宫斗宅斗',
+  '都市悬疑', '末世求生', '科幻机甲', 'AI漫剧',
+  '年代家庭', '校园青春', '战神归来', '职场商战', '萌宝神医',
 ]
 
 const customTrackValue = ref('')
@@ -305,14 +331,73 @@ function cancelCustomTrack() {
   customTrackEditing.value = false
 }
 
+function inferInitialTrack(title = '', desc = '', style = ''): string {
+  const text = `${title} ${desc}`.toLowerCase()
+  const rules: Array<[RegExp, string]> = [
+    [/机甲|星际|赛博|太空|科幻|飞船|芯片|ai觉醒|未来都市/, '科幻机甲'],
+    [/末世|丧尸|极寒|囤货|废土|求生|灾变|安全屋/, '末世求生'],
+    [/修仙|仙侠|宗门|剑道|灵根|魔尊|飞升|玄幻|秘境|修真|丹药/, '仙侠玄幻'],
+    [/宫斗|宅斗|后宫|庶女|嫡女|主母|王妃|皇后|贵妃|休书|侯府|替嫁/, '宫斗宅斗'],
+    [/穿越|入宋|大明|大唐|大秦|北宋|南宋|三国|乱世|铁军|热武器/, '穿越大男主'],
+    [/民国|谍战|谍影|旗袍|租界|上海滩|特工|密令|卧底|军统|督军|少帅|电报/, '民国谍战'],
+    [/朝堂|权谋|皇帝|皇子|世子|宰相|锦衣卫|古风|武侠|江湖/, '古风权谋'],
+    [/悬疑|凶手|密室|循环|失踪|诡异|规则怪谈|刑侦|探案|心理医生|谋杀|倒计时/, '都市悬疑'],
+    [/战神|统帅|龙王|军神|兵王|退伍|铁血|镇国/, '战神归来'],
+    [/萌宝|奶娃|神医|天才宝宝|双胞胎|带球跑/, '萌宝神医'],
+    [/霸总|闪婚|先婚后爱|甜宠|总裁|豪门|契约婚|白月光|追妻|千金/, '霸总甜宠'],
+    [/年代|八零|九零|80年代|90年代|下岗|知青|改革开放|供销社|裁缝|婆媳|大院/, '年代家庭'],
+    [/校园|高考|学霸|校花|青春|同桌|班主任|高中|大学/, '校园青春'],
+    [/职场|商战|实习生|裁员|资本|并购|收购|总监|创业|董事会/, '职场商战'],
+    [/异能|觉醒|系统|漫剧|兽潮|副本|转职/, 'AI漫剧'],
+    [/重生|逆袭|复仇|打脸|退婚|赘婿|隐世|鉴宝/, '重生逆袭'],
+  ]
+  for (const [re, track] of rules) {
+    if (re.test(text)) return track
+  }
+  const styleMap: Record<string, string> = {
+    'scifi-cyber': '科幻机甲',
+    'suspense-noir': '都市悬疑',
+    noir: '都市悬疑',
+    'live-niandai': '年代家庭',
+    'live-guzhuang': '古风权谋',
+    '3d': '仙侠玄幻',
+    guofeng: '仙侠玄幻',
+    webtoon: '霸总甜宠',
+    anime: 'AI漫剧',
+    '3d-modern': '都市爽剧',
+    'live-xiandai': '都市爽剧',
+    ghibli: '校园青春',
+    watercolor: '校园青春',
+    comic: '都市爽剧',
+  }
+  return styleMap[style] || '重生逆袭'
+}
+
 const form = reactive({
   sourceMode: 'idea',
-  genreTrack: '重生逆袭',
-  episodeCount: 10,
+  genreTrack: inferInitialTrack(props.dramaTitle, props.dramaDescription, props.dramaStyle),
+  episodeCount: 60,
   episodeDuration: 90,
   paywallEpisode: 10,
-  sourceText: '',
+  sourceText: props.dramaDescription?.trim() || '',
   targetAudience: '',
+})
+
+const route = useRoute()
+onMounted(() => {
+  if (route.query.mode === 'novel') {
+    form.sourceMode = 'novel'
+  }
+  try {
+    const key = `lotus:writer_import:${props.dramaId}`
+    const imported = sessionStorage.getItem(key)
+    if (imported) {
+      form.sourceMode = 'novel'
+      form.sourceText = imported.slice(0, 50000)
+      sessionStorage.removeItem(key)
+      toast.info('已自动带入长文本，请确认参数后一键拆分为多集')
+    }
+  } catch { /* ignore */ }
 })
 
 const autoGenerateBeats = ref(true)
@@ -360,6 +445,7 @@ const trackPlaceholders: Record<string, string> = {
   霸总甜宠: '描述男女主身份反差、相遇契机、核心误会与情感拉扯方向（例如：先婚后爱/契约关系，在高甜互动与护短打脸中逐渐动心）...',
   都市爽剧: '描述主角隐藏身份、开篇遭遇的轻视与打压、以及逐层亮出底牌反击的节奏主线...',
   古风权谋: '描述时代背景、主角身世处境、开篇死局/阴谋与借力打力的破局主线（例如：替嫁/庶女/寒门入局，步步为营反杀权贵）...',
+  民国谍战: '描述乱世租界/孤城背景、主角隐藏的双重身份、开篇情报危机或潜伏任务，以及真假难辨的智斗反转主线...',
   都市悬疑: '描述离奇开局事件、核心规则或时间倒计时、关键线索与层层反转的真相方向...',
   AI漫剧: '描述异界/末世/科幻世界观、主角觉醒的核心能力、高燃视觉奇观与升级打怪主线...',
   年代家庭: '描述时代年代背景、核心家庭矛盾或时代机遇、主角靠智慧与韧性逆转人生的主线...',
@@ -370,6 +456,7 @@ const trackSamples: Record<string, string> = {
   霸总甜宠: '设计师苏念在婚礼前夕撞破未婚夫与闺蜜背叛，情急之下与陌生高冷男子闪婚领证。她以为对方只是普通投行职员，却不知他正是掌控全城商业版图的财团掌门人，每次她陷入危机，他都在暗中不动声色为她撑腰……',
   都市爽剧: '隐退多年的顶级鉴宝宗师在古玩街当小店员，却被势利亲戚和行业新贵当众羞辱是穷酸骗子。直到拍卖会压轴国宝真伪难辨、满场大佬束手无策时，他随手点破百年机关，全场瞬间起立躬身……',
   古风权谋: '侯府庶女沈清辞大婚当夜被嫡姐设计陷害，险些沉塘。她冷静设局反将一军，借入主东宫之机暗查十年前生母冤案，在波谲云诡的后宅与朝堂博弈中步步为营，掀翻幕后黑手……',
+  民国谍战: '1937年孤岛上海，表面风光旖旎的旗袍店女老板实为代号“青鸾”的地下情报员。一份藏于刺绣纹样中的绝密密令意外引来敌特与军统双重追杀，她必须在霓虹舞厅与暗巷枪火间步步周旋、揪出内鬼、送出救命情报……',
   都市悬疑: '凌晨三点，心理医生陈默接到一通来自“三天后的自己”的求救电话，电话里警告他绝对不要给明天第一位病人开门。次日诊室门铃响起，门外站着的竟是昨晚新闻里已经失踪的女孩……',
   AI漫剧: '灵气复苏百年后，所有人觉醒机甲与异能，唯独少年陆燃被测出零天赋沦为笑柄。兽潮攻城绝境之际，他体内沉睡的太古星核轰然觉醒，一念召唤弑神机甲，以凡躯撕裂苍穹……',
   年代家庭: '1986年冬，国营纺织厂改制前夜，下岗女工林秀芳被婆家嫌弃扫地出门。她咬牙盘下街角废弃裁缝铺，凭一手绝活与超前眼光抓住改革开放浪潮，从摆地摊一步步做成全省知名服装品牌……',
@@ -397,6 +484,16 @@ function onImportFile(e: Event) {
   input.value = ''
 }
 
+function setEpisodeCount(n: number) {
+  const v = Math.min(120, Math.max(1, Math.round(Number(n) || 60)))
+  form.episodeCount = v
+  if (form.paywallEpisode > v) form.paywallEpisode = Math.min(10, v)
+}
+
+function setEpisodeDuration(d: number) {
+  form.episodeDuration = Math.min(300, Math.max(15, Math.round(Number(d) || 90)))
+}
+
 function submitAI() {
   emit('submit', {
     ...form,
@@ -415,12 +512,13 @@ function submitBlank() {
 
 <style scoped>
 .wizard-shell {
-  max-width: 960px;
+  width: 100%;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 20px 8px 40px;
+  padding: 14px 4px 36px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .wizard-hero {
   text-align: center;
@@ -750,6 +848,32 @@ function submitBlank() {
   padding: 0 9px;
   font-size: 11.5px;
 }
+.custom-num-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  padding: 0 7px 0 4px;
+  border-radius: 999px;
+  border: 1px dashed var(--border);
+  background: var(--surface-raised);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.custom-num-wrap:focus-within {
+  border-style: solid;
+  border-color: var(--accent);
+}
+.custom-num-input {
+  width: 44px;
+  border: none;
+  background: transparent;
+  color: var(--text-0);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
 .paywall-input-wrap {
   display: inline-flex;
   align-items: center;
@@ -836,5 +960,34 @@ function submitBlank() {
   .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .params-row { grid-template-columns: 1fr; }
   .isb-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 768px) {
+  .wizard-shell {
+    padding: 4px 0 24px;
+    gap: 12px;
+  }
+  .wizard-title { font-size: 18px; }
+  .wizard-sub { font-size: 12px; line-height: 1.5; }
+  .mode-grid { gap: 8px; }
+  .mode-card { padding: 10px; gap: 6px; }
+  .mode-icon { width: 28px; height: 28px; border-radius: 8px; }
+  .mode-name { font-size: 12.5px; }
+  .mode-desc { font-size: 11px; }
+  .wizard-card { padding: 14px 12px; gap: 14px; }
+  .field-head { flex-wrap: wrap; gap: 6px; }
+  .field-tools { width: 100%; flex-wrap: wrap; }
+  .params-row { padding: 10px; gap: 12px; }
+  .source-textarea,
+  .text-input { font-size: 15px; }
+  .wizard-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .wizard-btns,
+  .wizard-btns .btn-lg {
+    width: 100%;
+    justify-content: center;
+  }
 }
 </style>

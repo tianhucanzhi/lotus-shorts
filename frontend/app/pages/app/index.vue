@@ -59,20 +59,39 @@
       </div>
     </div>
 
-    <!-- 项目卡片网格 -->
-    <div v-else-if="filteredDramas.length" class="project-grid">
-      <article
-        v-for="(d, i) in filteredDramas"
-        :key="d.id"
-        class="card project-card"
-        :style="{ animationDelay: `${i * 0.04}s` }"
-        tabindex="0"
-        role="button"
-        :aria-label="t('index.openProjectAria', { title: d.title })"
-        @click="openDrama(d)"
-        @keydown.enter.prevent="openDrama(d)"
-        @keydown.space.prevent="openDrama(d)"
+    <!-- 项目卡片分组网格：用户项目在上，官方示例项目在下独立分区 -->
+    <div v-else-if="filteredDramas.length" class="project-sections">
+      <section
+        v-for="sec in projectSections"
+        :key="sec.id"
+        :class="['project-section', { 'is-sample-section': sec.isSample }]"
       >
+        <div v-if="showSectionHeaders" class="section-head">
+          <div class="section-title-wrap">
+            <h2 class="section-title">{{ sec.title }}</h2>
+            <span class="section-count">{{ sec.items.length }}</span>
+            <span v-if="sec.hint" class="section-hint">{{ sec.hint }}</span>
+          </div>
+          <button
+            v-if="sec.isSample"
+            type="button"
+            class="section-toggle"
+            @click="sampleCollapsed = !sampleCollapsed"
+          >{{ sampleCollapsed ? '展开示例' : '收起示例' }}</button>
+        </div>
+        <div v-if="!sec.isSample || !sampleCollapsed" class="project-grid">
+          <article
+            v-for="(d, i) in sec.items"
+            :key="d.id"
+            class="card project-card"
+            :style="{ animationDelay: `${i * 0.04}s` }"
+            tabindex="0"
+            role="button"
+            :aria-label="t('index.openProjectAria', { title: d.title })"
+            @click="openDrama(d)"
+            @keydown.enter.prevent="openDrama(d)"
+            @keydown.space.prevent="openDrama(d)"
+          >
         <div class="project-cover">
           <img
             v-if="coverSrc(d)"
@@ -139,6 +158,8 @@
           </div>
         </div>
       </article>
+        </div>
+      </section>
     </div>
 
     <div v-else class="empty-state">
@@ -182,6 +203,29 @@
         </div>
         <form @submit.prevent="saveProject" class="dialog-form">
           <div class="dialog-body">
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">{{ t('index.createDialog.style') }}</span>
+                <BaseSelect v-model="form.style" :options="styleSelectOptions" :placeholder="t('index.createDialog.stylePlaceholder')" searchable />
+                <span v-if="selectedStyleDesc" class="field-hint">{{ selectedStyleDesc }}</span>
+              </label>
+              <label class="field">
+                <span class="field-label">{{ t('index.createDialog.aspectRatio') }}</span>
+                <input
+                  v-if="isEditing"
+                  class="input"
+                  :value="aspectRatioLabel(form.aspect_ratio)"
+                  readonly
+                />
+                <BaseSelect
+                  v-else
+                  v-model="form.aspect_ratio"
+                  :options="aspectRatioOptions"
+                  :placeholder="t('index.createDialog.aspectRatioPlaceholder')"
+                />
+                <span class="field-hint">{{ isEditing ? t('index.editDialog.aspectRatioLocked') : t('index.createDialog.aspectRatioHint') }}</span>
+              </label>
+            </div>
             <div class="field">
               <div class="field-label-row">
                 <span class="field-label">{{ t('index.createDialog.name') }} <span class="required">*</span></span>
@@ -199,7 +243,7 @@
               <input v-model="form.title" class="input" :placeholder="t('index.createDialog.namePlaceholder')" required autofocus />
               <div v-if="titleSuggestions.length" class="title-suggest-box">
                 <div class="ts-head">
-                  <span>点击任意候选即可选用（简介为空时将一并填入卖点）</span>
+                  <span>{{ styleLabel(form.style) ? `已按「${styleLabel(form.style)}」风格构思 · ` : '' }}点击候选即可选用</span>
                   <button type="button" class="ts-close" title="收起" @click="titleSuggestions = []">×</button>
                 </div>
                 <div class="ts-grid">
@@ -272,27 +316,6 @@
               <span class="field-hint">{{ t('index.createDialog.coverHint') }}</span>
               <span class="field-hint cover-library-tip">{{ t('index.createDialog.coverUseLibraryTip') }}</span>
             </div>
-            <label class="field">
-              <span class="field-label">{{ t('index.createDialog.style') }}</span>
-              <BaseSelect v-model="form.style" :options="styleSelectOptions" :placeholder="t('index.createDialog.stylePlaceholder')" searchable />
-              <span v-if="selectedStyleDesc" class="field-hint">{{ selectedStyleDesc }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('index.createDialog.aspectRatio') }}</span>
-              <input
-                v-if="isEditing"
-                class="input"
-                :value="aspectRatioLabel(form.aspect_ratio)"
-                readonly
-              />
-              <BaseSelect
-                v-else
-                v-model="form.aspect_ratio"
-                :options="aspectRatioOptions"
-                :placeholder="t('index.createDialog.aspectRatioPlaceholder')"
-              />
-              <span class="field-hint">{{ isEditing ? t('index.editDialog.aspectRatioLocked') : t('index.createDialog.aspectRatioHint') }}</span>
-            </label>
           </div>
           <div class="dialog-foot">
             <button type="button" class="btn" :disabled="savingProject" @click="closeProjectDialog">{{ t('common.cancel') }}</button>
@@ -364,6 +387,7 @@ async function suggestProjectTitlesNow() {
     const res = await writerAPI.suggestTitles({
       description: form.value.description?.trim() || undefined,
       style: styleLabel(form.value.style) || form.value.style || undefined,
+      styleDesc: selectedStyleDesc.value || undefined,
       hint: form.value.title?.trim() || undefined,
       excludeTitles,
       count: 6,
@@ -588,6 +612,40 @@ const filteredDramas = computed(() => {
   })
 })
 
+const SAMPLE_COLLAPSED_KEY = 'lotus:app:samples_collapsed'
+const sampleCollapsed = ref(false)
+if (import.meta.client) {
+  try { sampleCollapsed.value = localStorage.getItem(SAMPLE_COLLAPSED_KEY) === '1' } catch { /* ignore */ }
+}
+watch(sampleCollapsed, (v) => {
+  try { localStorage.setItem(SAMPLE_COLLAPSED_KEY, v ? '1' : '0') } catch { /* ignore */ }
+})
+const userDramas = computed(() => filteredDramas.value.filter(d => !isSampleProject(d)))
+const sampleDramas = computed(() => filteredDramas.value.filter(d => isSampleProject(d)))
+const showSectionHeaders = computed(() => sampleDramas.value.length > 0)
+const projectSections = computed(() => {
+  const secs = []
+  if (userDramas.value.length) {
+    secs.push({
+      id: 'mine',
+      title: '我的项目',
+      hint: '',
+      isSample: false,
+      items: userDramas.value,
+    })
+  }
+  if (sampleDramas.value.length) {
+    secs.push({
+      id: 'samples',
+      title: '官方示例项目',
+      hint: '用于快速体验完整制作流程，可随时打开参考或删除',
+      isSample: true,
+      items: sampleDramas.value,
+    })
+  }
+  return secs
+})
+
 async function load() {
   loading.value = true
   try {
@@ -706,9 +764,12 @@ onMounted(() => setTimeout(() => autoTour('index', INDEX_TOUR, t), 600))
 
 <style scoped>
 .page {
-  padding: 20px 28px 48px;
+  padding: 20px 28px 28px;
   overflow-y: auto;
   height: 100%;
+  min-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
   display: flex;
   flex-direction: column;
   animation: fadeUp 0.35s var(--ease-out) both;
@@ -1343,6 +1404,64 @@ onMounted(() => setTimeout(() => autoTour('index', INDEX_TOUR, t), 600))
 }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.project-sections {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 28px;
+}
+.project-section.is-sample-section {
+  margin-top: auto;
+  padding-top: 24px;
+  border-top: 1px dashed var(--border);
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.section-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.section-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-0);
+}
+.section-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-2, var(--bg-hover));
+  color: var(--text-2);
+}
+.section-hint {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.section-toggle {
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.section-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
 @media (max-width: 640px) {
   .ts-grid { grid-template-columns: 1fr; }
 }

@@ -18,6 +18,7 @@ import {
   deconstructScriptTemplate,
   diagnoseEpisodeScript,
   extractEpisodeMetadataFromScript,
+  formatAiErrorMessage,
   generateEpisodeBeats,
   generateStoryBible,
   sanitizeScriptBannedWords,
@@ -34,6 +35,7 @@ import {
   buildMarkdownExport,
   buildPrintableHtmlExport,
 } from '../services/writer-export.js'
+import { matchVoicePresetForCharacter } from '../services/voice-presets.js'
 
 const app = new Hono<{ Variables: AuthVariables }>()
 
@@ -147,6 +149,7 @@ app.post('/suggest-titles', async (c) => {
     const items = await suggestProjectTitles({
       description: body.description ? String(body.description) : undefined,
       style: body.style ? String(body.style) : undefined,
+      styleDesc: body.styleDesc ? String(body.styleDesc) : undefined,
       hint: body.hint ? String(body.hint) : undefined,
       excludeTitles: Array.isArray(body.excludeTitles) ? body.excludeTitles.map(String) : undefined,
       count: body.count ? Number(body.count) : 6,
@@ -157,7 +160,7 @@ app.post('/suggest-titles', async (c) => {
     })
     return success(c, { items })
   } catch (err: any) {
-    return serverError(c, err?.message || 'AI 起名失败')
+    return serverError(c, formatAiErrorMessage(err, 'AI 起名失败'))
   }
 })
 
@@ -215,7 +218,7 @@ app.post('/templates/deconstruct', async (c) => {
     }
     return success(c, result)
   } catch (err: any) {
-    return serverError(c, err?.message || '拉片拆解失败')
+    return serverError(c, formatAiErrorMessage(err, '拉片拆解失败'))
   }
 })
 
@@ -411,7 +414,7 @@ app.post('/:dramaId/ai/suggest-ideas', async (c) => {
     })
     return success(c, { items })
   } catch (err: any) {
-    return serverError(c, err?.message || 'AI 帮写灵感失败')
+    return serverError(c, formatAiErrorMessage(err, 'AI 帮写灵感失败'))
   }
 })
 
@@ -435,8 +438,8 @@ app.post('/:dramaId/ai/bootstrap', async (c) => {
       sourceText: String(body.sourceText || ''),
       genreTrack: String(body.genreTrack || '重生逆袭'),
       targetAudience: body.targetAudience ? String(body.targetAudience) : undefined,
-      episodeCount: Math.min(80, Math.max(1, Number(body.episodeCount) || 10)),
-      episodeDuration: Math.min(300, Math.max(30, Number(body.episodeDuration) || 90)),
+      episodeCount: Math.min(120, Math.max(1, Number(body.episodeCount) || 10)),
+      episodeDuration: Math.min(300, Math.max(15, Number(body.episodeDuration) || 90)),
       paywallEpisode: Math.max(1, Number(body.paywallEpisode) || 10),
       structureTemplate: body.structureTemplate ? String(body.structureTemplate) : undefined,
     }, {
@@ -450,7 +453,7 @@ app.post('/:dramaId/ai/bootstrap', async (c) => {
     return success(c, saved)
   } catch (err: any) {
     logTaskError('Writer', 'bootstrap', err)
-    return serverError(c, err?.message || 'AI 生成故事圣经失败')
+    return serverError(c, formatAiErrorMessage(err, 'AI 生成故事圣经失败'))
   }
 })
 
@@ -527,7 +530,7 @@ app.post('/:dramaId/ai/generate-beats', async (c) => {
     return success(c, allRows.map(serializeBeatRow))
   } catch (err: any) {
     logTaskError('Writer', 'generate-beats', err)
-    return serverError(c, err?.message || 'AI 生成分集节拍失败')
+    return serverError(c, formatAiErrorMessage(err, 'AI 生成分集节拍失败'))
   }
 })
 
@@ -576,15 +579,19 @@ app.post('/:dramaId/ai/stream-episode', async (c) => {
   return streamSSE(c, async (stream) => {
     let fullText = ''
     try {
-      const textStream = await createWriterTextStream(instructions, prompt, modelOpts)
+      const { textStream, getStreamError } = await createWriterTextStream(instructions, prompt, modelOpts)
       for await (const chunk of textStream) {
         if (!chunk) continue
         fullText += chunk
         await stream.writeSSE({ event: 'chunk', data: JSON.stringify({ text: chunk }) })
       }
+      if (getStreamError()) throw getStreamError()
 
       // 清洗可能包裹的 markdown fence + 屏蔽词替换
       const cleaned = fullText.trim().replace(/^```(?:markdown|md|text|screenplay)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i, '$1').trim()
+      if (!cleaned) {
+        throw new Error('模型未返回任何剧本内容，请检查模型配置或账户余额')
+      }
       const checked = sanitizeScriptBannedWords(cleaned, userId)
 
       // 自动滚动提炼前情提要，并在四拍/标题为空时自动反推回填（不阻塞失败）
@@ -643,7 +650,7 @@ app.post('/:dramaId/ai/stream-episode', async (c) => {
     } catch (err: any) {
       await stream.writeSSE({
         event: 'error',
-        data: JSON.stringify({ message: err?.message || '流式生成失败' }),
+        data: JSON.stringify({ message: formatAiErrorMessage(err, '流式生成失败') }),
       })
     }
   })
@@ -681,17 +688,19 @@ app.post('/:dramaId/ai/refine-selection', async (c) => {
   return streamSSE(c, async (stream) => {
     let fullText = ''
     try {
-      const textStream = await createWriterTextStream(instructions, prompt, modelOpts)
+      const { textStream, getStreamError } = await createWriterTextStream(instructions, prompt, modelOpts)
       for await (const chunk of textStream) {
         if (!chunk) continue
         fullText += chunk
         await stream.writeSSE({ event: 'chunk', data: JSON.stringify({ text: chunk }) })
       }
+      if (getStreamError()) throw getStreamError()
       const cleaned = fullText.trim().replace(/^```(?:markdown|md|text|screenplay)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i, '$1').trim()
+      if (!cleaned) throw new Error('模型未返回精修内容，请检查模型配置或账户余额')
       const checked = sanitizeScriptBannedWords(cleaned, userId)
       await stream.writeSSE({ event: 'done', data: JSON.stringify({ text: checked.text }) })
     } catch (err: any) {
-      await stream.writeSSE({ event: 'error', data: JSON.stringify({ message: err?.message || '划词精修失败' }) })
+      await stream.writeSSE({ event: 'error', data: JSON.stringify({ message: formatAiErrorMessage(err, '划词精修失败') }) })
     }
   })
 })
@@ -736,7 +745,7 @@ app.post('/:dramaId/ai/extract-beat-meta', async (c) => {
     const [saved] = await db.select().from(schema.dramaEpisodeBeats).where(eq(schema.dramaEpisodeBeats.id, beatId))
     return success(c, serializeBeatRow(saved))
   } catch (err: any) {
-    return serverError(c, err?.message || '提取四拍失败')
+    return serverError(c, formatAiErrorMessage(err, '提取四拍失败'))
   }
 })
 
@@ -785,7 +794,7 @@ app.post('/:dramaId/ai/diagnose', async (c) => {
 
     return success(c, diagnosis)
   } catch (err: any) {
-    return serverError(c, err?.message || '剧本诊断失败')
+    return serverError(c, formatAiErrorMessage(err, '剧本诊断失败'))
   }
 })
 
@@ -830,6 +839,14 @@ app.post('/:dramaId/sync-assets', async (c) => {
       ch.syncedCharacterId = hit.id
       updatedChars++
     } else {
+      const autoVoice = matchVoicePresetForCharacter({
+        name: ch.name,
+        role: ch.role,
+        description: desc,
+        appearance: ch.appearance,
+        personality: ch.personality,
+        styling: ch.styling,
+      })
       const res = await db.insert(schema.characters).values({
         dramaId,
         name: ch.name.trim(),
@@ -838,6 +855,8 @@ app.post('/:dramaId/sync-assets', async (c) => {
         appearance: ch.appearance || '',
         styling: ch.styling || '',
         personality: ch.personality || '',
+        referenceAudios: JSON.stringify([autoVoice.audioUrl]),
+        voiceStyle: autoVoice.voiceStyle,
         createdAt: ts,
         updatedAt: ts,
       })
@@ -979,7 +998,7 @@ app.post('/:dramaId/sync-episodes', async (c) => {
         scriptContent: script || null,
         description: beat.summary || '',
         status: 'draft',
-        resolution: '720p',
+        resolution: '480p',
         createdAt: ts,
         updatedAt: ts,
       })

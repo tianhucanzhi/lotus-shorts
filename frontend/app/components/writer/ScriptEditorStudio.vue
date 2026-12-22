@@ -403,6 +403,7 @@ async function applyDoctorReplacement(payload: { quote: string; replacement: str
 
 async function runStreamEpisode() {
   if (!activeBeat.value) return
+  const prevDraft = draftText.value
   previewMode.value = false
   streaming.value = true
   draftText.value = ''
@@ -436,6 +437,7 @@ async function runStreamEpisode() {
       },
     })
   } catch (err: any) {
+    if (!draftText.value.trim() && prevDraft) draftText.value = prevDraft
     if (err?.name !== 'AbortError') toastError(err)
   } finally {
     streaming.value = false
@@ -765,6 +767,52 @@ async function extractBeatMetaNow() {
   .se-right { grid-column: 1 / -1; max-height: 440px; }
 }
 @media (max-width: 800px) {
-  .studio-editor { grid-template-columns: 1fr; }
+  .studio-editor {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+    gap: 10px;
+  }
+  .se-left {
+    max-height: none;
+  }
+  .se-ep-list {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding: 8px;
+  }
+  .se-ep-list::-webkit-scrollbar { display: none; }
+  .se-ep-item {
+    flex-shrink: 0;
+    max-width: 170px;
+    border: 1px solid var(--border);
+  }
+  .se-bible-mini { display: none; }
+  .se-center { padding: 10px; }
+  .se-toolbar { gap: 6px; }
+  .se-actions { width: 100%; }
+  .se-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .se-textarea {
+    min-height: 360px;
+    font-size: 15px;
+    padding: 12px;
+  }
+  .se-preview { min-height: 320px; padding: 12px; }
+  .se-gen-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .se-gen-bar .btn {
+    width: 100%;
+    height: 34px;
+    justify-content: center;
+  }
+  .se-right { max-height: none; overflow: visible; }
+  .se-right-body { overflow: visible; }
 }
 </style>

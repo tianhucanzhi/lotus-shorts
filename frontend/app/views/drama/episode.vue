@@ -72,9 +72,8 @@
           <button class="btn btn-icon tour-help-btn" :title="t('tour.helpTitle')" @click="startTour('episode', EPISODE_TOUR, t)">
             <CircleHelp :size="14" :stroke-width="1.8" />
           </button>
-          <button class="btn" @click="refresh">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-            {{ t('common.refresh') }}
+          <button class="btn btn-icon" :title="t('common.refresh')" :aria-label="t('common.refresh')" @click="refresh">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
           </button>
           <button class="btn task-drawer-trigger" @click="openTaskDrawer">
             <ListTodo :size="12" />
@@ -231,10 +230,32 @@
               </button>
             </div>
           </div>
+          <div class="raw-scope-tip">
+            <span>当前为 <strong>第 {{ episodeNumber }} 集</strong> 单集工作台，请仅粘贴本集内容（建议 400～1200 字，约 1～2 分钟）。</span>
+            <button type="button" class="raw-scope-link" @click="sendRawToWritersRoom(false)">手里是整本小说 / 多集全本？去 AI 编剧室智能拆集 →</button>
+          </div>
+          <div v-if="rawMultiEpisodeWarning && !dismissRawWarning" class="raw-multi-alert">
+            <div class="rma-body">
+              <div class="rma-title">
+                检测到疑似整本 / 多集内容（共 {{ rawLen }} 字<template v-if="rawDetectedMarkers >= 2"> · 含 {{ rawDetectedMarkers }} 处分集/章节标记</template>）
+              </div>
+              <p class="rma-desc">
+                这里是 <strong>第 {{ episodeNumber }} 集</strong> 的单集输入框，直接改写会导致单集时长严重超标或剧情被截断。建议一键转到「AI 编剧室 → 小说长文拆集」自动拆分为多集。
+              </p>
+            </div>
+            <div class="rma-actions">
+              <button type="button" class="btn btn-primary btn-sm" @click="sendRawToWritersRoom(true)">
+                ✨ 一键带内容去智能拆集
+              </button>
+              <button type="button" class="btn btn-sm" @click="dismissRawWarning = true">
+                仍按单集继续
+              </button>
+            </div>
+          </div>
           <textarea
             class="fill-textarea"
             v-model="localRaw"
-            :placeholder="t('episode.script.rawPlaceholder')"
+            :placeholder="`请仅粘贴「第 ${episodeNumber} 集」的单集剧本或故事内容（建议 400～1200 字，约 1～2 分钟）。\n\n提示：如果你手里是整本小说或多集完整剧本，直接粘贴到这里时系统会自动提醒，也可点击上方【去 AI 编剧室智能拆集】按短剧节奏自动拆分多集。`"
           />
           <div v-if="rawLen" class="step-next-bar">
             <p class="step-next-hint">{{ t('episode.script.rawNextHint') }}</p>
@@ -308,9 +329,25 @@
               </button>
             </div>
           </div>
-          <div v-else-if="rn && rt === 'script_rewriter'" class="step-loading">
+          <div v-else-if="isRewritingScript" class="step-loading">
             <Loader2 :size="24" class="animate-spin" style="color:var(--accent)" />
             <div class="loading-text">{{ t('episode.script.rewriting') }}</div>
+            <div class="sb-progress-card">
+              <div class="sb-pb-top">
+                <span class="sb-pb-pct">{{ rewriteProgress }}%</span>
+                <span class="sb-pb-meta">已耗时 {{ rewriteElapsed }}s</span>
+              </div>
+              <div class="sb-pb-track">
+                <div class="sb-pb-fill" :style="{ width: `${rewriteProgress}%` }" />
+              </div>
+              <div class="sb-pb-desc">{{ rewriteStageText }}</div>
+              <div class="sb-pb-steps">
+                <span v-for="(st, idx) in rewriteStages" :key="idx" :class="['sb-pb-step', { done: rewriteStageIdx > idx, active: rewriteStageIdx === idx }]">
+                  {{ st.short }}
+                </span>
+              </div>
+            </div>
+            <div class="sb-pb-tip">通常需要 15～40 秒，系统会自动备份旧版剧本并校验目标时长，请稍候</div>
           </div>
           <template v-else>
             <InlineDiffPopover
@@ -436,6 +473,17 @@
             <div class="asset-section-title">
               {{ t('common.role') }}
               <button class="asset-add-btn" @click="openAssetCreate('character')"><Plus :size="11" /> {{ t('common.add') }}</button>
+              <button
+                v-if="missingVoiceCharsCount > 0"
+                type="button"
+                class="asset-voice-auto-btn"
+                :disabled="autoAssigningVoices"
+                @click="autoAssignAllVoices"
+              >
+                <Loader2 v-if="autoAssigningVoices" :size="11" class="animate-spin" />
+                <Volume2 v-else :size="11" />
+                <span>{{ autoAssigningVoices ? '分配中...' : `一键自动配音色 (${missingVoiceCharsCount})` }}</span>
+              </button>
             </div>
             <template v-if="visualChars.length">
             <div class="character-asset-grid">
@@ -473,7 +521,16 @@
                         <div class="character-name-row">
                           <strong class="character-name">{{ c.name }}</strong>
                           <span class="tag">{{ c.role || t('common.role') }}</span>
-                          <span v-if="characterHasVoice(c)" class="tag tag-voice" :title="t('episode.asset.voiceBadgeHint')">{{ t('episode.asset.voiceBadge') }}</span>
+                          <button
+                            v-if="characterHasVoiceAudio(c)"
+                            type="button"
+                            class="char-voice-pill is-set"
+                            title="点击试听或更换角色音色"
+                            @click.stop="openVoicePicker(c)"
+                          >
+                            <Volume2 :size="10" />
+                            <span>{{ characterVoicePillLabel(c) }}</span>
+                          </button>
                         </div>
                         <div class="character-visual-summary" :title="characterVisualSummary(c)">
                           <span>{{ t('episode.asset.appearance') }}{{ characterAppearanceValue(c) }}</span>
@@ -698,16 +755,41 @@
                 </button>
               </div>
             </div>
+            <div v-if="isBreakingStoryboards && sbs.length" class="sb-progress-banner">
+              <div class="sb-pb-top">
+                <span class="sb-pb-stage">
+                  <Loader2 :size="13" class="animate-spin" style="color:var(--accent)" />
+                  {{ breakdownStageText }}
+                </span>
+                <span class="sb-pb-meta">{{ breakdownProgress }}% · 已耗时 {{ breakdownElapsed }}s</span>
+              </div>
+              <div class="sb-pb-track">
+                <div class="sb-pb-fill" :style="{ width: `${breakdownProgress}%` }" />
+              </div>
+            </div>
             <div v-if="!sbs.length" class="step-empty video-task-empty-state">
               <div class="empty-visual">
                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="2" y="2" width="20" height="20" rx="2.5"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="10" y1="8" x2="10" y2="16"/><line x1="13" y1="8" x2="13" y2="16"/></svg>
               </div>
-              <div class="empty-title">{{ t('episode.sb.emptyTitle') }}</div>
-              <div class="empty-desc">{{ t('episode.sb.emptyDesc') }}</div>
+              <div class="empty-title">{{ isBreakingStoryboards ? '正在智能拆分分镜...' : t('episode.sb.emptyTitle') }}</div>
+              <div class="empty-desc">{{ isBreakingStoryboards ? breakdownStageText : t('episode.sb.emptyDesc') }}</div>
               <div class="locked-config-banner">{{ t('episode.vid.lockedModel') }}{{ effectiveVideoModelLabel }}</div>
-              <button class="btn btn-primary" :disabled="rn" @click="doBreakdown">
-                <Loader2 v-if="rt === 'storyboard_breaker'" :size="13" class="animate-spin" />
-                <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <div v-if="isBreakingStoryboards" class="sb-progress-card">
+                <div class="sb-pb-top">
+                  <span class="sb-pb-pct">{{ breakdownProgress }}%</span>
+                  <span class="sb-pb-meta">已耗时 {{ breakdownElapsed }}s</span>
+                </div>
+                <div class="sb-pb-track">
+                  <div class="sb-pb-fill" :style="{ width: `${breakdownProgress}%` }" />
+                </div>
+                <div class="sb-pb-steps">
+                  <span v-for="(st, idx) in breakdownStages" :key="idx" :class="['sb-pb-step', { done: breakdownStageIdx > idx, active: breakdownStageIdx === idx }]">
+                    {{ st.short }}
+                  </span>
+                </div>
+              </div>
+              <button v-else class="btn btn-primary" :disabled="rn" @click="doBreakdown">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                 {{ t('episode.sb.startBreak') }}
               </button>
             </div>
@@ -842,6 +924,16 @@
                             <div class="storyboard-ref-main">
                               <span class="storyboard-ref-name">{{ asset.name }}</span>
                               <span class="storyboard-ref-meta">{{ asset.typeLabel }} · {{ asset.meta }}</span>
+                              <button
+                                v-if="asset.kind === 'character' && asset.hasVoice"
+                                type="button"
+                                :class="['storyboard-ref-voice-badge', { playing: playingRefVoiceCharId === asset.id }]"
+                                :title="playingRefVoiceCharId === asset.id ? '点击停止试听' : `点击试听：${asset.voiceLabel}`"
+                                @click.stop="togglePlayCharVoice(asset.id)"
+                              >
+                                <Volume2 :size="10" />
+                                <span>{{ playingRefVoiceCharId === asset.id ? '播放中...' : asset.voiceLabel }}</span>
+                              </button>
                               <span :class="['storyboard-ref-state', asset.bound && asset.ready ? 'is-ready' : '']">
                                 {{ asset.bound ? (asset.ready ? t('episode.ref.usable') : t('episode.ref.notReady')) : t('episode.ref.unbound') }}
                               </span>
@@ -967,6 +1059,34 @@
                 <a :href="playerVideoUrl" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ playerVideoUrl }}</a>
                 <span v-if="playerLoadFailed">{{ t('episode.recovery.remoteUnavailable') }}</span>
                 <button v-if="!previewVideoUrl && canRecoverVideo(selectedSb?.id)" class="btn btn-sm" @click="recoverVideo(selectedSb)">{{ t('episode.recovery.restoreDownload') }}</button>
+              </div>
+              <div v-if="selectedSb && hasVid(selectedSb) && selectedSbChars.length" class="video-extract-voice-bar">
+                <div class="vev-top">
+                  <span class="vev-label">
+                    <Volume2 :size="12" />
+                    <span>提取此镜人声锁定为角色音色</span>
+                  </span>
+                  <div class="vev-range" title="可指定角色开口说话的起止秒数，避免截入无声或背景音片段">
+                    <span>截取</span>
+                    <input v-model.number="extractVoiceRange.start" type="number" min="0" :max="Math.max(0, (selectedSb.duration || 15) - 1)" step="1" class="vev-sec-in" />
+                    <span>s ~</span>
+                    <input v-model.number="extractVoiceRange.end" type="number" min="1" :max="Math.max(15, selectedSb.duration || 15)" step="1" class="vev-sec-in" />
+                    <span>s</span>
+                  </div>
+                </div>
+                <div class="vev-chips">
+                  <button
+                    v-for="ch in selectedSbChars"
+                    :key="ch.id"
+                    type="button"
+                    class="vev-chip"
+                    :disabled="extractingVoiceCharId === ch.id"
+                    @click="extractShotVoiceToChar(ch)"
+                  >
+                    <Loader2 v-if="extractingVoiceCharId === ch.id" :size="11" class="animate-spin" />
+                    <span>{{ extractingVoiceCharId === ch.id ? '提取中...' : `设为「${ch.name}」音色` }}</span>
+                  </button>
+                </div>
               </div>
             </aside>
 
@@ -1655,6 +1775,14 @@
                     <div v-else class="asset-ref-empty">{{ t('episode.asset.voiceEmpty') }}</div>
                     <div class="asset-ref-actions">
                       <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        @click="openVoicePicker(assetDetail.item)"
+                      >
+                        <Volume2 :size="11" />
+                        <span>从内置音色库挑选</span>
+                      </button>
+                      <button
                         class="btn btn-sm"
                         :disabled="isUploadingCharVoice(assetDetail.item.id)"
                         @click="uploadCharacterRefAudio(assetDetail.item.id)"
@@ -1932,6 +2060,22 @@
             <div class="batch-video-row"><span>{{ t('episode.vid.confirmTotal') }}</span><strong>{{ t('episode.vid.confirmApprox', { n: batchVideoTotalDuration }) }}</strong></div>
             <div class="batch-video-row"><span>{{ t('episode.vid.confirmModel') }}</span><strong>{{ effectiveVideoModelLabel || t('episode.vid.defaultModel') }}</strong></div>
             <div class="batch-video-row"><span>{{ t('episode.vid.confirmResolution') }}</span><strong>{{ episodeResolutionLabel }}</strong></div>
+            <div v-if="batchMissingVoiceChars.length" class="batch-voice-guard">
+              <div class="bvg-copy">
+                <strong>检测到 {{ batchMissingVoiceChars.length }} 位出场角色未绑定参考音色</strong>
+                <p>{{ batchMissingVoiceChars.map(c => c.name).slice(0, 4).join('、') }} 等角色尚未锁定音色，直接生成可能导致各分镜人声不一致。</p>
+              </div>
+              <button
+                type="button"
+                class="btn btn-sm bvg-btn"
+                :disabled="autoAssigningVoices"
+                @click="autoAssignAllVoices"
+              >
+                <Loader2 v-if="autoAssigningVoices" :size="11" class="animate-spin" />
+                <Volume2 v-else :size="11" />
+                <span>{{ autoAssigningVoices ? '分配中...' : '一键自动配音色' }}</span>
+              </button>
+            </div>
             <div
               v-if="batchEstimate.applicable && !batchEstimate.loading && !batchEstimate.ok"
               class="batch-balance-alert"
@@ -2068,6 +2212,15 @@
       </div>
     </main>
     </div>
+    <VoicePresetModal
+      :open="voicePicker.open"
+      :character="voicePicker.character"
+      :current-audio-url="voicePicker.character ? characterRefAudioSrc(voicePicker.character) : ''"
+      @close="voicePicker.open = false"
+      @selected="onVoicePresetSelected"
+      @upload-custom="onVoicePickerUploadCustom"
+      @clear-voice="onVoicePickerClear"
+    />
   </div>
 </template>
 
@@ -2076,7 +2229,7 @@ import { toast } from 'vue-sonner'
 import { useI18n } from 'vue-i18n'
 import {
   Users, FileText, FolderKanban, Clapperboard, Download, Loader2,
-  Plus, X, ListTodo, CircleHelp, Wallet, History, Stethoscope,
+  Plus, X, ListTodo, CircleHelp, Wallet, History, Stethoscope, Volume2,
 } from 'lucide-vue-next'
 import { api, dramaAPI, episodeAPI, storyboardAPI, characterAPI, sceneAPI, propAPI, taskAPI, mergeAPI, aiConfigAPI, uploadAPI } from '~/composables/useApi'
 import { startTour, autoTour } from '~/composables/useTour'
@@ -2084,10 +2237,12 @@ import { useAgent } from '~/composables/useAgent'
 import { resolveTextModelSelection } from '~/utils/text-model-selection'
 import { useRealApiModelPrices } from '~/composables/useRealApiModelPrices'
 import { toastError, mapError, classifyError, MODERATION_RE } from '~/composables/useToast'
+import { openRealApiRecharge } from '~/composables/useErrorNotice'
 import LocaleSwitcher from '~/components/LocaleSwitcher.vue'
 import EpisodeSnapshotModal from '~/components/EpisodeSnapshotModal.vue'
 import InlineDiffPopover from '~/components/writer/InlineDiffPopover.vue'
 import ScriptDoctorPanel from '~/components/writer/ScriptDoctorPanel.vue'
+import VoicePresetModal from '~/components/VoicePresetModal.vue'
 import brandLogo from '~/assets/brand-logo.png'
 
 const showEpDoctor = ref(false)
@@ -2161,6 +2316,27 @@ const epId = computed(() => episode.value?.id || 0)
 const rawLen = computed(() => localRaw.value.replace(/\s/g, '').length || 0)
 const scriptLen = computed(() => localScript.value.replace(/\s/g, '').length || 0)
 
+// 单集原始内容防呆检测：识别用户把整本小说/多集全本直接贴进单集框，一键导流去编剧室智能拆集
+const dismissRawWarning = ref(false)
+const rawDetectedMarkers = computed(() => {
+  const txt = String(localRaw.value || '')
+  if (!txt) return 0
+  const matches = txt.match(/(?:^|\n)\s*(?:第[一二三四五六七八九十百千万\d]+[集章回幕话]|EP\s*0?\d+|Episode\s*\d+)/gim)
+  return matches ? matches.length : 0
+})
+const rawMultiEpisodeWarning = computed(() => rawLen.value >= 2000 || rawDetectedMarkers.value >= 2)
+watch(localRaw, (val) => {
+  if (!val || val.replace(/\s/g, '').length < 1500) dismissRawWarning.value = false
+})
+function sendRawToWritersRoom(carryContent = true) {
+  if (carryContent && localRaw.value?.trim()) {
+    try {
+      sessionStorage.setItem(`lotus:writer_import:${dramaId}`, localRaw.value.trim())
+    } catch { /* ignore */ }
+  }
+  navigateTo(`/drama/${dramaId}?tab=writer&mode=novel`)
+}
+
 // ===== 拼接导出:镜头选择 + 成片列表 =====
 const exportSelectedIds = ref([]) // 勾选的镜头 id
 const exportMerges = ref([])      // 成片(拼接记录)列表
@@ -2198,7 +2374,10 @@ async function exportSubtitles(format) {
   if (!epId.value || exportToolBusy.value) return
   exportToolBusy.value = format
   try {
-    await mergeAPI.downloadSubtitles(epId.value, format)
+    const ids = exportSelectedReadyIds.value.length && exportSelectedReadyIds.value.length < exportReadyIds.value.length
+      ? exportSelectedReadyIds.value
+      : undefined
+    await mergeAPI.downloadSubtitles(epId.value, format, ids)
   } catch (err) {
     toastError(err)
   } finally {
@@ -2960,6 +3139,170 @@ function patchCharacterAudioLocal(id, refs) {
   patchCharacterLocal(id, { reference_audios: encoded, referenceAudios: encoded })
 }
 
+// ===== 角色内置音色库 + 自动分配 + 分镜视频抽人声 =====
+const VOICE_PRESET_NAME_MAP = {
+  'male-ceo': '低沉霸总',
+  'male-general': '铁血战神',
+  'male-youth': '清朗少年',
+  'male-scholar': '温润公子',
+  'male-villain': '阴鸷反派',
+  'male-elder': '沧桑老者',
+  'male-sidekick': '市井小弟',
+  'male-suspense': '冷峻侦探',
+  'female-queen': '清冷御姐',
+  'female-sweet': '甜美少女',
+  'female-lady': '民国名媛',
+  'female-villain': '狠辣绿茶',
+  'female-gentle': '温柔知性',
+  'female-fierce': '泼辣婆母',
+  'female-kid': '软萌萌宝',
+  'female-warrior': '英气侠女',
+  'male-emperor': '威严帝王',
+  'male-swordsman': '孤傲剑客',
+  'male-tw-warm': '温柔暖男',
+  'male-hk-boss': '港风大佬',
+  'male-scifi': '冷静指挥官',
+  'male-playboy': '纨绔少爷',
+  'male-boy': '机灵男童',
+  'male-narrator': '悬疑旁白',
+  'female-empress': '霸气太后',
+  'female-tw-sweet': '甜糯娇妻',
+  'female-tw-cool': '知性律师',
+  'female-hk-diva': '港风红颜',
+  'female-shaanxi': '泼辣乡邻',
+  'female-dongbei': '豪爽大姐',
+  'female-fairy': '仙气灵女',
+  'female-ai-sys': '冰冷系统音',
+}
+const voicePicker = ref({ open: false, character: null })
+const autoAssigningVoices = ref(false)
+const extractingVoiceCharId = ref(null)
+const extractVoiceRange = ref({ start: 0, end: 15 })
+
+function characterVoicePillLabel(c) {
+  const refs = parseCharacterReferenceAudios(c)
+  if (!refs.length) return '配音色'
+  const m = String(refs[0] || '').match(/\/static\/voices\/([a-z0-9-]+)\.mp3/i)
+  if (m && VOICE_PRESET_NAME_MAP[m[1]]) return VOICE_PRESET_NAME_MAP[m[1]]
+  if (/voice-extract-/i.test(refs[0])) return '专属原声'
+  return '自定义音色'
+}
+
+const missingVoiceCharsCount = computed(() =>
+  visualChars.value.filter(c => !characterHasVoiceAudio(c)).length,
+)
+
+const selectedSbChars = computed(() => {
+  const sb = selectedSb.value
+  if (!sb) return []
+  const ids = (sb.characters || []).map(x => Number(x.id ?? x.character_id ?? x))
+  return visualChars.value.filter(c => ids.includes(Number(c.id)))
+})
+
+const batchMissingVoiceChars = computed(() => {
+  const seen = new Map()
+  for (const sb of batchVideoConfirm.value.targets || []) {
+    for (const c of (sb.characters || [])) {
+      const id = Number(c.id ?? c.character_id ?? c)
+      const full = visualChars.value.find(x => Number(x.id) === id)
+      if (full && !characterHasVoiceAudio(full) && !seen.has(id)) seen.set(id, full)
+    }
+  }
+  return [...seen.values()]
+})
+
+function openVoicePicker(char) {
+  voicePicker.value = { open: true, character: char }
+}
+const playingRefVoiceCharId = ref(null)
+let refVoiceAudio = null
+function stopRefVoiceAudio() {
+  if (refVoiceAudio) {
+    refVoiceAudio.pause()
+    refVoiceAudio.currentTime = 0
+    refVoiceAudio = null
+  }
+  playingRefVoiceCharId.value = null
+}
+function togglePlayCharVoice(charId) {
+  if (playingRefVoiceCharId.value === charId) {
+    stopRefVoiceAudio()
+    return
+  }
+  const char = visualChars.value.find(c => Number(c.id) === Number(charId))
+  const src = char ? characterRefAudioSrc(char) : ''
+  if (!src) return
+  stopRefVoiceAudio()
+  refVoiceAudio = new Audio(src)
+  playingRefVoiceCharId.value = charId
+  refVoiceAudio.onended = () => { playingRefVoiceCharId.value = null }
+  refVoiceAudio.onerror = () => { playingRefVoiceCharId.value = null; toast.warning('音色音频加载失败') }
+  refVoiceAudio.play().catch(() => { playingRefVoiceCharId.value = null })
+}
+onBeforeUnmount(stopRefVoiceAudio)
+
+function onVoicePresetSelected(preset) {
+  const char = voicePicker.value.character
+  if (!char?.id) return
+  patchCharacterAudioLocal(char.id, [preset.audioUrl])
+  patchCharacterLocal(char.id, { voice_style: preset.voiceStyle, voiceStyle: preset.voiceStyle })
+  if (assetDetail.value.open && assetDetail.value.type === 'character' && assetDetail.value.item?.id === char.id) {
+    assetDetailDraft.value.voiceStyle = preset.voiceStyle
+  }
+  toast.success(`已为「${char.name}」绑定音色：${preset.name}`)
+}
+
+function onVoicePickerUploadCustom() {
+  const char = voicePicker.value.character
+  voicePicker.value.open = false
+  if (char?.id) uploadCharacterRefAudio(char.id)
+}
+
+async function onVoicePickerClear() {
+  const char = voicePicker.value.character
+  voicePicker.value.open = false
+  if (char?.id) await clearCharacterRefAudio(char.id)
+}
+
+async function autoAssignAllVoices() {
+  autoAssigningVoices.value = true
+  try {
+    const res = await characterAPI.autoAssignVoices(dramaId, epId.value || undefined, false)
+    for (const item of (res?.items || [])) {
+      patchCharacterAudioLocal(item.character_id, [item.audio_url])
+      patchCharacterLocal(item.character_id, { voice_style: item.voice_style, voiceStyle: item.voice_style })
+    }
+    if (res?.assigned_count) {
+      toast.success(`已为 ${res.assigned_count} 位角色智能分配专属音色`)
+    } else {
+      toast.info('全部角色均已绑定音色')
+    }
+  } catch (e) {
+    toastError(e)
+  } finally {
+    autoAssigningVoices.value = false
+  }
+}
+
+async function extractShotVoiceToChar(char) {
+  if (!selectedSb.value?.id || !char?.id) return
+  const start = Math.max(0, Number(extractVoiceRange.value.start) || 0)
+  const end = Math.max(start + 1, Number(extractVoiceRange.value.end) || (selectedSb.value.duration || 15))
+  const dur = Math.min(20, Math.max(1, end - start))
+  extractingVoiceCharId.value = char.id
+  try {
+    const res = await characterAPI.extractVoiceFromStoryboard(char.id, selectedSb.value.id, start, dur)
+    if (res?.audio_url) {
+      patchCharacterAudioLocal(char.id, [res.audio_url])
+    }
+    toast.success(`已提取 ${start}s～${start + dur}s 人声并锁定为「${char.name}」的参考音色`)
+  } catch (e) {
+    toastError(e)
+  } finally {
+    extractingVoiceCharId.value = null
+  }
+}
+
 function uploadAssetRefImage(type, id) {
   pickFile('image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp', async (file) => {
     const key = assetRefKey(type, id)
@@ -3600,14 +3943,21 @@ const resolutionProvider = computed(() => {
   const fallback = Array.isArray(cfg?.model) ? cfg.model[0] : (cfg?.model || '')
   return resolveVideoResolutionProfile(cfg?.provider, selected || fallback)
 })
+const RESOLUTION_COST_LABEL = {
+  '480p': '1x 省费',
+  '720p': '约 1.5x 费用',
+  '1080p': '约 1.8x 费用',
+}
 const resolutionOptions = computed(() => RESOLUTION_TIERS[resolutionProvider.value].map(key => ({
   key,
   model: `${RESOLUTION_DISPLAY[resolutionProvider.value][key]} · ${t(`episode.resolution.${key === '480p' ? 'smooth' : key === '720p' ? 'hd' : 'uhd'}`)}`,
+  priceLabel: RESOLUTION_COST_LABEL[key] || '',
 })))
 const episodeResolution = computed({
   get: () => {
     const v = episode.value?.resolution
-    return resolutionOptions.value.some(o => o.key === v) ? v : '720p'
+    if (resolutionOptions.value.some(o => o.key === v)) return v
+    return resolutionOptions.value.some(o => o.key === '480p') ? '480p' : (resolutionOptions.value[0]?.key || '480p')
   },
   set: (val) => { void changeEpisodeResolution(val) },
 })
@@ -3824,12 +4174,7 @@ async function retryFailedVideos() {
 async function goBatchRecharge() {
   batchVideoConfirm.value = { open: false, targets: [] }
   batchImageBalance.value = { open: false, count: 0 }
-  await navigateTo('/settings')
-  if (typeof window !== 'undefined') {
-    window.setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('lotus:open-recharge'))
-    }, 300)
-  }
+  await openRealApiRecharge()
 }
 
 function confirmBatchVideos() {
@@ -4357,6 +4702,10 @@ const currentSubStageLabel = computed(() => currentStageLabel.value)
 
 const totalDuration = computed(() => sbs.value.reduce((s, sb) => s + (sb.duration || 10), 0))
 const selectedSb = ref(null)
+watch(() => selectedSb.value?.id, () => {
+  const dur = Math.min(20, Math.max(2, Number(selectedSb.value?.duration) || 15))
+  extractVoiceRange.value = { start: 0, end: dur }
+}, { immediate: true })
 const selectedVideoTaskNumber = computed(() => {
   const index = videoTaskRows.value.findIndex(task => String(task.id) === String(selectedSb.value?.id))
   return index >= 0 ? index + 1 : 0
@@ -4673,6 +5022,106 @@ const breakdownPace = ref('standard') // standard | fast | long
 /** 上次确认拆分用的节奏；重新拆分时默认带回，避免误用标准版缩短时长却沿用旧镜数 */
 const lastBreakdownPace = ref('standard')
 
+// 分镜拆分模拟进度（平滑渐进到 95%，完成后瞬间归位，缓解长耗时等待感）
+const isBreakingStoryboards = computed(() => rn.value && rt.value === 'storyboard_breaker')
+const breakdownProgress = ref(0)
+const breakdownElapsed = ref(0)
+let breakdownProgressTimer = null
+
+const breakdownStages = [
+  { at: 0, short: '通读剧本', text: '正在通读剧本并分析场景与叙事节拍...' },
+  { at: 18, short: '绑定资产', text: '正在匹配已提取的角色、场景与关键道具绑定...' },
+  { at: 42, short: '规划分镜', text: '正在规划分镜段落时长与子镜头画面调度...' },
+  { at: 68, short: '编写提示词', text: '正在为每个分镜编写视频生成提示词（video_prompt）...' },
+  { at: 86, short: '校验入库', text: '正在校验时长预算并分批保存分镜列表...' },
+]
+
+const breakdownStageIdx = computed(() => {
+  const p = breakdownProgress.value
+  let idx = 0
+  for (let i = 0; i < breakdownStages.length; i++) {
+    if (p >= breakdownStages[i].at) idx = i
+  }
+  return idx
+})
+const breakdownStageText = computed(() => breakdownStages[breakdownStageIdx.value]?.text || breakdownStages[0].text)
+
+function clearBreakdownProgressTimer() {
+  if (breakdownProgressTimer) {
+    clearInterval(breakdownProgressTimer)
+    breakdownProgressTimer = null
+  }
+}
+
+watch(isBreakingStoryboards, (active) => {
+  clearBreakdownProgressTimer()
+  if (active) {
+    breakdownProgress.value = 4
+    breakdownElapsed.value = 0
+    const startTs = Date.now()
+    breakdownProgressTimer = setInterval(() => {
+      const sec = Math.floor((Date.now() - startTs) / 1000)
+      breakdownElapsed.value = sec
+      // 渐近曲线：前 15s 快速推进到 ~55%，35s 到 ~82%，60s+ 缓慢逼近 95%
+      const target = Math.min(95, Math.round(96 * (1 - Math.exp(-sec / 24))))
+      if (target > breakdownProgress.value) breakdownProgress.value = target
+    }, 400)
+  } else {
+    breakdownProgress.value = 0
+    breakdownElapsed.value = 0
+  }
+})
+onBeforeUnmount(clearBreakdownProgressTimer)
+
+// AI 改写剧本模拟进度（复用同一套渐近流光进度条）
+const isRewritingScript = computed(() => rn.value && rt.value === 'script_rewriter')
+const rewriteProgress = ref(0)
+const rewriteElapsed = ref(0)
+let rewriteProgressTimer = null
+
+const rewriteStages = [
+  { at: 0, short: '通读原文', text: '正在通读原始内容与本集目标时长预算...' },
+  { at: 22, short: '拆分场景', text: '正在按标准短剧格式拆分场景头与画面动作...' },
+  { at: 52, short: '润色对白', text: '正在精修人物对白张力并排查屏蔽词...' },
+  { at: 78, short: '校验保存', text: '正在核对字数与时长区间并写入剧本...' },
+]
+
+const rewriteStageIdx = computed(() => {
+  const p = rewriteProgress.value
+  let idx = 0
+  for (let i = 0; i < rewriteStages.length; i++) {
+    if (p >= rewriteStages[i].at) idx = i
+  }
+  return idx
+})
+const rewriteStageText = computed(() => rewriteStages[rewriteStageIdx.value]?.text || rewriteStages[0].text)
+
+function clearRewriteProgressTimer() {
+  if (rewriteProgressTimer) {
+    clearInterval(rewriteProgressTimer)
+    rewriteProgressTimer = null
+  }
+}
+
+watch(isRewritingScript, (active) => {
+  clearRewriteProgressTimer()
+  if (active) {
+    rewriteProgress.value = 5
+    rewriteElapsed.value = 0
+    const startTs = Date.now()
+    rewriteProgressTimer = setInterval(() => {
+      const sec = Math.floor((Date.now() - startTs) / 1000)
+      rewriteElapsed.value = sec
+      const target = Math.min(95, Math.round(96 * (1 - Math.exp(-sec / 18))))
+      if (target > rewriteProgress.value) rewriteProgress.value = target
+    }, 400)
+  } else {
+    rewriteProgress.value = 0
+    rewriteElapsed.value = 0
+  }
+})
+onBeforeUnmount(clearRewriteProgressTimer)
+
 function doBreakdown() {
   breakdownPace.value = lastBreakdownPace.value || 'standard'
   breakdownPaceOpen.value = true
@@ -4883,6 +5332,7 @@ async function genCharImg(id) {
   }
 }
 async function batchCharImages() {
+  if (!visualChars.value.length) { toast.warning(t('episode.prod.batchCharNeedExtract')); return }
   const ids = visualChars.value.filter(c => !(c.image_url || c.imageUrl)).map(c => c.id)
   if (!ids.length) { toast.info(t('episode.image.allCharsDone')); return }
   if (!(await ensureRealApiImageBatchBudget(ids.length))) return
@@ -4945,6 +5395,7 @@ async function genPropImg(id) {
   }
 }
 async function batchSceneImages() {
+  if (!scenes.value.length) { toast.warning(t('episode.prod.batchSceneNeedExtract')); return }
   const ids = scenes.value.filter(s => !(s.image_url || s.imageUrl)).map(s => s.id)
   if (!ids.length) { toast.info(t('episode.image.allScenesDone')); return }
   if (!(await ensureRealApiImageBatchBudget(ids.length))) return
@@ -4967,6 +5418,7 @@ async function batchSceneImages() {
   watchAssetImageResult('scene', ids, 36)
 }
 async function batchPropImages() {
+  if (!propItems.value.length) { toast.warning(t('episode.prod.batchPropNeedExtract')); return }
   const ids = propItems.value.filter(p => !(p.image_url || p.imageUrl)).map(p => p.id)
   if (!ids.length) { toast.info(t('episode.image.allPropsDone')); return }
   if (!(await ensureRealApiImageBatchBudget(ids.length))) return
@@ -4995,6 +5447,10 @@ const pendingAssetBatchCount = computed(() => {
   return c + s + p
 })
 async function batchAllAssetImages() {
+  if (!visualChars.value.length && !scenes.value.length && !propItems.value.length) {
+    toast.warning(t('episode.prod.batchAllNeedExtract'))
+    return
+  }
   const charIds = visualChars.value.filter(c => !(c.image_url || c.imageUrl)).map(c => c.id)
   const sceneIds = scenes.value.filter(s => !(s.image_url || s.imageUrl)).map(s => s.id)
   const propIds = propItems.value.filter(p => !(p.image_url || p.imageUrl)).map(p => p.id)
@@ -5222,6 +5678,7 @@ function shotBindableAssets(sb) {
       ready: !!imageUrl,
       bound,
       hasVoice: characterHasVoiceAudio(char),
+      voiceLabel: characterHasVoiceAudio(char) ? characterVoicePillLabel(char) : '',
     })
   }
   for (const scene of scenes.value) {
@@ -5855,6 +6312,313 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   border: 1px solid var(--border);
   background: var(--surface-raised);
 }
+@media (max-width: 900px) {
+  .ep-script-workspace { flex-direction: column; }
+  .ep-doctor-drawer { width: 100%; max-height: 420px; }
+}
+.raw-scope-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  background: var(--bg-subtle, var(--bg-1));
+  border-bottom: 1px solid var(--border);
+}
+.raw-scope-link {
+  border: none;
+  background: transparent;
+  color: var(--accent-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.raw-scope-link:hover { text-decoration: underline; }
+.raw-multi-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 10px 14px 0;
+  padding: 11px 14px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: rgba(245, 158, 11, 0.1);
+}
+.rma-body { flex: 1; min-width: 240px; }
+.rma-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #b45309;
+  margin-bottom: 3px;
+}
+.rma-desc {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.rma-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sb-progress-card {
+  width: min(440px, 100%);
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sb-progress-banner {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent-bg) 30%, var(--surface-raised));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sb-pb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.sb-pb-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text-0);
+}
+.sb-pb-pct {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent-text);
+}
+.sb-pb-meta {
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.sb-pb-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-2, var(--bg-hover));
+  overflow: hidden;
+}
+.sb-pb-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #c45a48), #e08e5a, var(--accent, #c45a48));
+  background-size: 200% 100%;
+  animation: sbShimmer 1.8s linear infinite;
+  transition: width 0.35s ease;
+}
+@keyframes sbShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.sb-pb-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 2px;
+}
+.sb-pb-step {
+  font-size: 10.5px;
+  color: var(--text-3);
+  font-weight: 600;
+}
+.sb-pb-step.active {
+  color: var(--accent-text);
+  font-weight: 800;
+}
+.sb-pb-step.done {
+  color: var(--success, #16a34a);
+}
+.sb-pb-desc {
+  font-size: 12px;
+  color: var(--text-1);
+  text-align: left;
+  margin-top: 2px;
+}
+.sb-pb-tip {
+  font-size: 11.5px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+.asset-voice-auto-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  margin-left: 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.asset-voice-auto-btn:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.char-voice-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px dashed var(--border);
+  background: var(--bg-subtle, var(--bg-1));
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+.char-voice-pill:hover {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.char-voice-pill.is-set {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+.storyboard-ref-voice-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.storyboard-ref-voice-badge:hover,
+.storyboard-ref-voice-badge.playing {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.video-extract-voice-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle, var(--bg-1));
+}
+.vev-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vev-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.vev-sec-in {
+  width: 42px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-0);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+}
+.vev-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.vev-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vev-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vev-chip:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.batch-voice-guard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(217, 119, 6, 0.42);
+  background: rgba(245, 158, 11, 0.1);
+}
+.bvg-copy { flex: 1; min-width: 200px; }
+.bvg-copy strong { display: block; font-size: 12px; color: #b45309; margin-bottom: 2px; }
+.bvg-copy p { margin: 0; font-size: 11px; color: var(--text-2); line-height: 1.45; }
+.bvg-btn {
+  background: #d97706;
+  border-color: transparent;
+  color: #fff;
+  flex-shrink: 0;
+}
+.bvg-btn:hover:not(:disabled) { filter: brightness(0.95); }
 
 .studio-body {
   display: grid;

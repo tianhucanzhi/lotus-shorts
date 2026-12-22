@@ -288,4 +288,20 @@ function acceptRefine() {
 @media (max-width: 860px) {
   .ir-diff-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 768px) {
+  .ir-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+  .ir-actions::-webkit-scrollbar { display: none; }
+  .ir-chip { flex-shrink: 0; }
+  .ir-custom-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ir-custom-row .btn { justify-content: center; height: 32px; }
+}
 </style>

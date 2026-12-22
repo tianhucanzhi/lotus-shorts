@@ -22,35 +22,72 @@ export interface ShotSubtitleInput {
   durationSec: number
 }
 
-const NON_SPEAKER_RE = /^(镜头\d+|画面|动作|环境|氛围|音效|BGM|景别|字幕)$/i
+const NON_SPEAKER_RE = /^(镜头\d+|分镜\d*|画面|动作|环境|氛围|气氛|情绪|光线|运镜|构图|色调|音效|配乐|音乐|BGM|景别|字幕|场景|地点|时间|提示|备注|说明|服装|道具|人物|角色|角色声线保持一致)$/i
+
+const SPEAKER_VERB_SUFFIX_RE = /(?:冷笑一声道|冷哼一声道|冷笑一声|冷哼一声|沉声道|低声道|大声道|轻声道|怒声道|厉声道|颤声道|冷冷道|沉声说|低声说|大声说|轻声说|怒声说|厉声说|颤声说|冷冷说|说道|笑道|喝道|吼道|叹道|骂道|问道|答道|低吼|怒吼|大吼|大喊|高喊|惊呼|低语|嘀咕|开口|追问|质问|反问|回答|冷笑|轻笑|嘲笑|沉声|低声|大声|轻声|怒声|厉声|颤声|说|道|喊|问|答|喝|吼|骂|笑|叹)$/u
+
+function normalizeSpeaker(raw?: string): string | undefined {
+  if (!raw) return undefined
+  let s = raw.trim()
+  if (!s) return undefined
+  const stripped = s.replace(SPEAKER_VERB_SUFFIX_RE, '').trim()
+  if (stripped.length >= 1) s = stripped
+  return s
+}
 
 /**
  * 从分镜画面描述中提取角色台词与旁白，兼容：
- * - 角色名说：「台词」 / 角色名说："台词" / 角色名（低声）：「台词」
- * - 旁白：「内容」 / 旁白：内容 / 画外音：内容
+ * - 角色名说：「台词」 / 角色名说："台词" / 角色名（低声）：「台词」 / 角色名冷笑一声道：「台词」
+ * - 无引号标准剧本格式：角色名：（冷笑）台词内容 / 角色名说：台词内容
+ * - 旁白：「内容」 / 旁白：内容 / 画外音：内容 / OS：内容
  */
 export function extractDialogueFromDescription(description?: string | null): DialogueSegment[] {
   if (!description || !description.trim()) return []
   const found: { pos: number; seg: DialogueSegment }[] = []
   const seenText = new Set<string>()
+  const coveredRanges: Array<[number, number]> = []
 
-  const quotedRe = /([^\s，。！？；：、【】\[\]()（）「」“”"'\n]{1,20}?)(?:（[^）]*）)?(?:轻声|大声|冷声|低声|颤声|微笑着|怒吼道|开口)?(?:说|道|喊|问|答)?\s*[：:]\s*[「“"]([^」”"\n]+)[」”"]/gu
+  const isCovered = (pos: number) => coveredRanges.some(([s, e]) => pos >= s && pos < e)
+
+  // 1. 带引号台词（支持括号神态 + 发声动词修饰）
+  const quotedRe = /([^\s，。！？；：、【】\[\]()（）「」“”"'\n]{1,16})(?:（[^）]{0,16}）|\([^)]{0,16}\))?(?:说|道|喊|问|答|喝|吼|骂|笑|叹|嘀咕|开口)?\s*[：:]\s*[「“"]([^」”"\n]+)[」”"]/gu
   for (const m of description.matchAll(quotedRe)) {
-    const rawSpeaker = m[1]?.trim()
+    const rawSpeaker = normalizeSpeaker(m[1])
     const text = m[2]?.trim()
     if (!text || (rawSpeaker && NON_SPEAKER_RE.test(rawSpeaker))) continue
     if (seenText.has(text)) continue
     seenText.add(text)
+    const start = m.index ?? 0
+    coveredRanges.push([start, start + m[0].length])
     const isNarration = rawSpeaker === '旁白' || rawSpeaker === '画外音' || rawSpeaker === 'OS'
-    found.push({ pos: m.index ?? 0, seg: { speaker: isNarration ? undefined : rawSpeaker, text } })
+    found.push({ pos: start, seg: { speaker: isNarration ? undefined : rawSpeaker, text } })
   }
 
-  const narrationRe = /(?:旁白|画外音|OS)\s*[：:]\s*[「“"]?([^」”"\n。！？!?]+[。！？!?]?)[」”"]?/gu
+  // 2. 旁白 / 画外音 / OS（有无引号均可）
+  const narrationRe = /(?:旁白|画外音|OS)\s*[：:]\s*[「“"]?([^」”"\n。！？!?【]+[。！？!?]?)[」”"]?/gu
   for (const m of description.matchAll(narrationRe)) {
+    const start = m.index ?? 0
+    if (isCovered(start)) continue
     const text = m[1]?.trim().replace(/[」”"]$/, '')
     if (!text || seenText.has(text)) continue
     seenText.add(text)
-    found.push({ pos: m.index ?? 0, seg: { text } })
+    coveredRanges.push([start, start + m[0].length])
+    found.push({ pos: start, seg: { text } })
+  }
+
+  // 3. 无引号标准剧本格式：行首或句首「角色名：（神态）台词」或「角色名说：台词」
+  const unquotedRe = /(?:^|[\n。！？!?])\s*([^\s，。！？；：、【】\[\]()（）「」“”"'\n]{1,12})(?:（[^）]{0,16}）|\([^)]{0,16}\))?(?:说|道|喊|问|答|喝|吼)?\s*[：:]\s*(?:（[^）]{0,16}）|\([^)]{0,16}\))?\s*([^\n「」“”"【]+)/gu
+  for (const m of description.matchAll(unquotedRe)) {
+    const start = m.index ?? 0
+    if (isCovered(start)) continue
+    const rawSpeaker = normalizeSpeaker(m[1])
+    const text = m[2]?.trim()
+    if (!rawSpeaker || !text || NON_SPEAKER_RE.test(rawSpeaker)) continue
+    if (/^(?:镜头|S\d+|【)/.test(rawSpeaker)) continue
+    if (seenText.has(text)) continue
+    seenText.add(text)
+    const isNarration = rawSpeaker === '旁白' || rawSpeaker === '画外音' || rawSpeaker === 'OS'
+    found.push({ pos: start, seg: { speaker: isNarration ? undefined : rawSpeaker, text } })
   }
 
   return found.sort((a, b) => a.pos - b.pos).map(f => f.seg)

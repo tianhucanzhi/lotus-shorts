@@ -8,6 +8,7 @@ import { validAgentTypes } from '../agents/index.js'
 import { buildAgentRequestContext } from '../agents/context.js'
 import { persistEpisodeScript } from '../agents/tools/script-tools.js'
 import { mastra } from '../mastra/index.js'
+import { formatAiErrorMessage } from '../services/writer-ai.js'
 import { success, badRequest } from '../utils/response.js'
 import { logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess } from '../utils/task-logger.js'
 
@@ -177,9 +178,10 @@ app.post('/:type/chat', async (c) => {
     })
   } catch (err: any) {
     const elapsed = ((performance.now() - startTime) / 1000).toFixed(1)
-    logTaskError('Agent', agentType, { elapsedSeconds: elapsed, error: err.message })
+    const detail = formatAiErrorMessage(err, 'Agent 执行失败')
+    logTaskError('Agent', agentType, { elapsedSeconds: elapsed, error: detail })
     console.error(err.stack || err)
-    return badRequest(c, err.message || 'Agent 执行失败')
+    return badRequest(c, detail)
   }
 })
 

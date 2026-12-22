@@ -226,6 +226,21 @@ app.post('/', async (c) => {
       if (stylePrompt) videoPrompt = `${stylePrompt}，\n${videoPrompt}`
     }
 
+    if (type === 'video' && body.storyboard_id && videoPrompt && !/声线/.test(videoPrompt)) {
+      const links = await db.select().from(schema.storyboardCharacters)
+        .where(eq(schema.storyboardCharacters.storyboardId, Number(body.storyboard_id)))
+      if (links.length) {
+        const charIds = links.map(l => l.characterId)
+        const charRows = (await db.select().from(schema.characters)
+          .where(eq(schema.characters.dramaId, Number(body.drama_id))))
+          .filter(ch => !ch.deletedAt && charIds.includes(ch.id) && ch.voiceStyle?.trim())
+        if (charRows.length) {
+          const hints = charRows.map(ch => `${ch.name}（${ch.voiceStyle!.trim()}）`).join('；')
+          videoPrompt = `${videoPrompt}\n（角色声线保持一致：${hints}）`
+        }
+      }
+    }
+
     const id = type === 'image'
       ? await generateImage({
         storyboardId: body.storyboard_id,

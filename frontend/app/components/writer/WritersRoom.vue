@@ -59,6 +59,8 @@
         v-if="view === 'wizard'"
         :drama-id="dramaId"
         :drama-title="dramaTitle"
+        :drama-style="dramaStyle"
+        :drama-description="dramaDescription"
         :model="resolvedModel.model"
         :config-id="resolvedModel.configId"
         :loading="bootstrapping"
@@ -145,6 +147,8 @@ import TemplateLibraryModal from './TemplateLibraryModal.vue'
 const props = defineProps<{
   dramaId: number
   dramaTitle: string
+  dramaStyle?: string
+  dramaDescription?: string
 }>()
 
 const emit = defineEmits<{
@@ -218,8 +222,13 @@ async function loadWorkspace(autoRoute = false) {
   }
 }
 
+const route = useRoute()
+
 onMounted(async () => {
   await Promise.all([loadTextModels(), loadWorkspace(true)])
+  if (route.query.mode === 'novel') {
+    view.value = 'wizard'
+  }
 })
 
 function onTemplateSelected(tpl: { name: string; content: string }) {
@@ -511,4 +520,49 @@ async function doExport(format: 'docx' | 'html' | 'md') {
 }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 768px) {
+  .writers-room { gap: 10px; }
+  .wr-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+  .wr-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .wr-nav::-webkit-scrollbar { display: none; }
+  .wr-step {
+    flex-shrink: 0;
+    height: 32px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .wr-tools {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .wr-tools :deep(.model-select) {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .wr-tools :deep(.model-select-picker) {
+    max-width: none;
+  }
+  .wr-tools > .btn,
+  .export-wrap {
+    flex: 1 1 calc(50% - 4px);
+  }
+  .wr-tools > .btn,
+  .export-wrap > .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
 </style>

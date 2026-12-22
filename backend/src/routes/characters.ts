@@ -16,9 +16,111 @@ import {
   createVariantRow,
   listActiveVariants,
 } from '../services/character-variants.js'
+import {
+  VOICE_PRESETS,
+  extractVoiceFromVideo,
+  matchVoicePresetForCharacter,
+} from '../services/voice-presets.js'
 
 const app = new Hono<{ Variables: AuthVariables }>()
 const CHARACTER_IMAGE_SIZE = '1920x1080'
+
+// GET /characters/voice-presets — 内置 16 套短剧角色音色库
+app.get('/voice-presets', (c) => {
+  return success(c, { items: VOICE_PRESETS })
+})
+
+// POST /characters/auto-assign-voices — 一键为缺失音色的角色智能分配内置参考音色
+app.post('/auto-assign-voices', async (c) => {
+  const body = await c.req.json().catch(() => ({}))
+  const dramaId = Number(body.drama_id)
+  const episodeId = body.episode_id ? Number(body.episode_id) : null
+  const force = body.force === true
+  if (!dramaId) return badRequest(c, 'drama_id 必填')
+  const denied = await denyUnlessDramaOwner(c, dramaId)
+  if (denied) return denied
+
+  const allChars = (await db.select().from(schema.characters)
+    .where(and(eq(schema.characters.dramaId, dramaId), isNull(schema.characters.deletedAt))))
+  let targets = allChars
+  if (episodeId) {
+    const links = await db.select().from(schema.episodeCharacters)
+      .where(eq(schema.episodeCharacters.episodeId, episodeId))
+    const linkedIds = new Set(links.map(l => l.characterId))
+    targets = allChars.filter(ch => linkedIds.has(ch.id))
+  }
+
+  // 统计当前剧已占用的内置音色 ID，尽量避免不同角色撞声
+  const usedPresetIds = new Set<string>()
+  for (const ch of allChars) {
+    const refs = parseCharacterMediaRefs(ch.referenceAudios)
+    for (const r of refs) {
+      const m = r.match(/\/static\/voices\/([a-z0-9-]+)\.mp3/i)
+      if (m) usedPresetIds.add(m[1])
+    }
+  }
+
+  const ts = now()
+  const assigned: Array<{ character_id: number; name: string; preset_id: string; preset_name: string; audio_url: string; voice_style: string }> = []
+  for (const ch of targets) {
+    const hasAudio = parseCharacterMediaRefs(ch.referenceAudios).length > 0
+    if (hasAudio && !force) continue
+    const preset = matchVoicePresetForCharacter(ch, usedPresetIds)
+    usedPresetIds.add(preset.id)
+    const refsJson = JSON.stringify([preset.audioUrl])
+    await db.update(schema.characters).set({
+      referenceAudios: refsJson,
+      voiceStyle: ch.voiceStyle?.trim() || preset.voiceStyle,
+      updatedAt: ts,
+    }).where(eq(schema.characters.id, ch.id))
+    assigned.push({
+      character_id: ch.id,
+      name: ch.name,
+      preset_id: preset.id,
+      preset_name: preset.name,
+      audio_url: preset.audioUrl,
+      voice_style: ch.voiceStyle?.trim() || preset.voiceStyle,
+    })
+  }
+
+  return success(c, { assigned_count: assigned.length, items: assigned })
+})
+
+// POST /characters/:id/extract-voice — 从已生成的分镜视频提取人声干声并绑定为角色参考音色
+app.post('/:id/extract-voice', async (c) => {
+  const id = Number(c.req.param('id'))
+  const denied = await denyUnlessCharacterOwner(c, id)
+  if (denied) return denied
+
+  const body = await c.req.json().catch(() => ({}))
+  const storyboardId = Number(body.storyboard_id)
+  if (!storyboardId) return badRequest(c, 'storyboard_id 必填')
+
+  const [sb] = await db.select().from(schema.storyboards).where(eq(schema.storyboards.id, storyboardId))
+  if (!sb || sb.deletedAt) return badRequest(c, '分镜不存在')
+  const videoUrl = sb.videoUrl || sb.composedVideoUrl
+  if (!videoUrl) return badRequest(c, '该分镜尚未生成视频，无法提取音色')
+
+  try {
+    const audioPath = await extractVoiceFromVideo(videoUrl, {
+      startSec: body.start_sec != null ? Number(body.start_sec) : 0,
+      durationSec: body.duration_sec != null ? Number(body.duration_sec) : 15,
+    })
+    const ts = now()
+    const refsJson = JSON.stringify([audioPath])
+    await db.update(schema.characters).set({
+      referenceAudios: refsJson,
+      updatedAt: ts,
+    }).where(eq(schema.characters.id, id))
+    const [updated] = await db.select().from(schema.characters).where(eq(schema.characters.id, id))
+    return success(c, {
+      audio_url: audioPath,
+      character: toSnakeCase(updated),
+    })
+  } catch (err: any) {
+    return badRequest(c, err?.message || '提取分镜音色失败')
+  }
+})
 
 // POST /characters — 手动新增角色（传入 episode_id 时关联到该集）
 app.post('/', async (c) => {

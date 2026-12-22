@@ -166,4 +166,17 @@ const changedCount = computed(() => diffRows.value.filter(r => r.leftCls || r.ri
   border-top: 1px solid var(--border);
 }
 .diff-stat { font-size: 12px; color: var(--text-3); }
+@media (max-width: 768px) {
+  .modal-mask { padding: 8px; }
+  .modal-card { max-height: 92dvh; }
+  .diff-body {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .diff-col {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .diff-lines { max-height: 36dvh; }
+}
 </style>

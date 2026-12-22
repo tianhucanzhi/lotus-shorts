@@ -141,6 +141,19 @@ export const characterAPI = {
   create: (data: any) => api.post('/characters', data),
   update: (id: number, data: any) => api.put(`/characters/${id}`, data),
   del: (id: number) => api.del(`/characters/${id}`),
+  voicePresets: () => api.get<{ items: any[] }>('/characters/voice-presets'),
+  autoAssignVoices: (dramaId: number, episodeId?: number, force = false) =>
+    api.post<{ assigned_count: number; items: any[] }>('/characters/auto-assign-voices', {
+      drama_id: dramaId,
+      episode_id: episodeId || undefined,
+      force,
+    }),
+  extractVoiceFromStoryboard: (characterId: number, storyboardId: number, startSec = 0, durationSec = 8) =>
+    api.post<{ audio_url: string; character: any }>(`/characters/${characterId}/extract-voice`, {
+      storyboard_id: storyboardId,
+      start_sec: startSec,
+      duration_sec: durationSec,
+    }),
   generatePrompt: (id: number, episodeId: number, force = false, textModel?: string, textConfigId?: number) => api.post(`/characters/${id}/generate-prompt`, { episode_id: episodeId, force, text_model: textModel || undefined, text_config_id: textConfigId || undefined }),
   generateImage: (id: number, episodeId: number, model?: string, configId?: number, textModel?: string, textConfigId?: number) => api.post(`/characters/${id}/generate-image`, { episode_id: episodeId, model: model || undefined, config_id: configId || undefined, text_model: textModel || undefined, text_config_id: textConfigId || undefined }),
   batchImages: (ids: number[], episodeId: number, model?: string, configId?: number, textModel?: string, textConfigId?: number) => api.post('/characters/batch-generate-images', { character_ids: ids, episode_id: episodeId, model: model || undefined, config_id: configId || undefined, text_model: textModel || undefined, text_config_id: textConfigId || undefined }),
@@ -460,7 +473,7 @@ export async function streamSSEPost(
 }
 
 export const writerAPI = {
-  suggestTitles: (data: { description?: string; style?: string; hint?: string; excludeTitles?: string[]; count?: number }) =>
+  suggestTitles: (data: { description?: string; style?: string; styleDesc?: string; hint?: string; excludeTitles?: string[]; count?: number }) =>
     api.post<{ items: Array<{ title: string; track: string; tagline: string }> }>('/writer/suggest-titles', data),
   suggestIdeas: (dramaId: number, data: { genreTrack?: string; hint?: string; excludeAngles?: string[]; count?: number; model?: string; configId?: number }) =>
     api.post<{ items: Array<{ angle: string; hookTitle: string; idea: string }> }>(`/writer/${dramaId}/ai/suggest-ideas`, data),

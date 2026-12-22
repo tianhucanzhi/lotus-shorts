@@ -9,7 +9,7 @@
       </button>
       <div class="head-info">
         <h1 class="page-title">{{ drama.title }}</h1>
-        <span v-if="drama.style" class="tag tag-accent">{{ drama.style }}</span>
+        <span v-if="drama.style" class="tag tag-accent">{{ styleLabel(drama.style) }}</span>
         <div class="page-meta">
           <span class="meta-item">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -55,6 +55,8 @@
       v-if="activeTab === 'writer'"
       :drama-id="drama.id"
       :drama-title="drama.title"
+      :drama-style="drama.style || ''"
+      :drama-description="drama.description || ''"
       @synced="onWriterSynced"
     />
 
@@ -157,17 +159,36 @@
         </div>
       </div>
 
-      <!-- Empty episode state（点击也可直接添加第一集） -->
-      <div v-if="!drama.episodes?.length" class="card ep-empty" role="button" tabindex="0" :title="t('detail.ep.emptyCreateTitle')" @click="openAddEpisode" @keydown.enter="openAddEpisode">
-        <div class="ep-empty-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8" x2="12" y2="16"/>
-            <line x1="8" y1="12" x2="16" y2="12"/>
-          </svg>
+      <!-- Empty episode state：引导先用 AI 剧本创作，也可直接手动创建第一集 -->
+      <template v-if="!drama.episodes?.length">
+        <div
+          class="card ep-empty ep-writer-guide"
+          role="button"
+          tabindex="0"
+          @click="activeTab = 'writer'"
+          @keydown.enter="activeTab = 'writer'"
+        >
+          <div class="ep-empty-icon is-accent">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+            </svg>
+          </div>
+          <div class="ep-guide-copy">
+            <strong>没有剧本？试试 AI 剧本创作</strong>
+            <span>一句话灵感自动生成故事圣经、分集节拍与标准剧本 →</span>
+          </div>
         </div>
-        <p>{{ t('detail.ep.emptyCreateText') }}</p>
-      </div>
+        <div class="card ep-empty" role="button" tabindex="0" :title="t('detail.ep.emptyCreateTitle')" @click="openAddEpisode" @keydown.enter="openAddEpisode">
+          <div class="ep-empty-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="16"/>
+              <line x1="8" y1="12" x2="16" y2="12"/>
+            </svg>
+          </div>
+          <p>{{ t('detail.ep.emptyCreateText') }}</p>
+        </div>
+      </template>
 
       <!-- 已有剧集时，列表末尾常驻「添加下一集」卡片 -->
       <div v-else class="card ep-empty ep-add" role="button" tabindex="0" :title="t('detail.ep.addNextTitle', { n: (drama.episodes?.length || 0) + 1 })" @click="openAddEpisode" @keydown.enter="openAddEpisode">
@@ -681,7 +702,7 @@
 import { toast } from 'vue-sonner'
 import { toastError } from '~/composables/useToast'
 import { useI18n } from 'vue-i18n'
-import { dramaAPI, episodeAPI, characterAPI, sceneAPI, propAPI, uploadAPI } from '~/composables/useApi'
+import { dramaAPI, episodeAPI, characterAPI, sceneAPI, propAPI, uploadAPI, stylePresetAPI } from '~/composables/useApi'
 import BaseSelect from '~/components/BaseSelect.vue'
 import WritersRoom from '~/components/writer/WritersRoom.vue'
 
@@ -689,6 +710,27 @@ const { t, locale } = useI18n()
 
 const route = useRoute()
 const drama = ref(null)
+const stylePresets = ref([])
+const BUILTIN_STYLE_LABELS = {
+  'live-guzhuang': '真人古装',
+  'live-xiandai': '真人现代剧',
+  'live-niandai': '真人年代 / 民国',
+  '3d-modern': '3D 现代漫剧',
+  '3d': '3D 仙侠漫剧',
+  guofeng: '国风 2.5D',
+  'scifi-cyber': '赛博科幻 / 末世',
+  webtoon: '韩系网漫',
+  anime: '日漫赛璐璐',
+  'suspense-noir': '暗黑悬疑电影',
+  ghibli: '吉卜力手绘',
+  comic: '美式漫画',
+  noir: '黑白漫画',
+  watercolor: '水彩绘本',
+}
+function styleLabel(key) {
+  if (!key) return ''
+  return stylePresets.value.find(p => p.value === key)?.name || BUILTIN_STYLE_LABELS[key] || key
+}
 const dramaId = Number(route.params.id)
 const addDialog = ref(false)
 const creatingEpisode = ref(false)
@@ -698,13 +740,13 @@ const deletingEpisode = ref(false)
 
 // 视频分辨率：创建集时固定（持久化到 episodes.resolution），集卡片上可修改
 const resolutionOptions = computed(() => ([
-  { label: t('detail.ep.res720'), value: '720p' },
-  { label: t('detail.ep.res480'), value: '480p' },
+  { label: `${t('detail.ep.res480')}（1x 省费）`, value: '480p' },
+  { label: `${t('detail.ep.res720')}（约 1.5x 费用）`, value: '720p' },
 ]))
-const newEpisodeResolution = ref('720p')
+const newEpisodeResolution = ref('480p')
 const epResMenuId = ref(null)
 
-function epResolution(ep) { return ep.resolution === '480p' ? '480p' : '720p' }
+function epResolution(ep) { return ep.resolution === '720p' ? '720p' : ep.resolution === '1080p' ? '1080p' : '480p' }
 
 async function setEpisodeResolution(ep, resolution) {
   epResMenuId.value = null
@@ -758,7 +800,12 @@ async function setEpisodeStatus(ep, status) {
 
 async function load() {
   try {
-    drama.value = await dramaAPI.get(dramaId)
+    const [d, styles] = await Promise.all([
+      dramaAPI.get(dramaId),
+      stylePresets.value.length ? Promise.resolve(stylePresets.value) : stylePresetAPI.list().catch(() => []),
+    ])
+    drama.value = d
+    if (Array.isArray(styles) && styles.length) stylePresets.value = styles
   } catch (e) {
     toastError(e)
   }
@@ -766,7 +813,7 @@ async function load() {
 
 function openAddEpisode() {
   newEpisodeTitle.value = ''
-  newEpisodeResolution.value = '720p'
+  newEpisodeResolution.value = '480p'
   addDialog.value = true
 }
 
@@ -806,7 +853,7 @@ async function confirmDelEpisode() {
 }
 
 /* ===== 素材库 Tab ===== */
-const activeTab = ref('episodes')
+const activeTab = ref(route.query.tab === 'writer' ? 'writer' : 'episodes')
 async function onWriterSynced() {
   await load()
 }
@@ -1423,6 +1470,46 @@ onMounted(load)
   transition: transform 0.2s, background 0.2s, color 0.2s;
 }
 .ep-empty:hover .ep-empty-icon { background: var(--accent-bg); color: var(--accent-text); }
+.ep-writer-guide {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 14px 18px;
+  gap: 12px;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent-bg) 38%, var(--surface-raised));
+}
+.ep-writer-guide:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-bg) 62%, var(--surface-raised));
+}
+.ep-empty-icon.is-accent {
+  width: 34px;
+  height: 34px;
+  background: var(--accent);
+  color: #fff;
+}
+.ep-writer-guide:hover .ep-empty-icon.is-accent {
+  background: var(--accent);
+  color: #fff;
+  transform: scale(1.05);
+}
+.ep-guide-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ep-guide-copy strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-0);
+}
+.ep-guide-copy span {
+  font-size: 11.5px;
+  color: var(--text-2);
+  line-height: 1.4;
+}
 
 /* Create Episode Dialog (on top of global .dialog skeleton) */
 .ep-dialog { width: min(480px, 100%); }

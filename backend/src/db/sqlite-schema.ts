@@ -59,7 +59,7 @@ export const sqliteSchemaStatements = [
     thumbnail TEXT,
     image_config_id INTEGER,
     video_config_id INTEGER,
-    resolution TEXT DEFAULT '720p',
+    resolution TEXT DEFAULT '480p',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     deleted_at TEXT
@@ -422,52 +422,72 @@ export const stylePresetSeeds = [
   {
     name: '真人古装', value: 'live-guzhuang', sortOrder: 1,
     prompt: 'ultra-realistic cinematic Chinese costume drama live-action look, period historical film photography, authentic traditional Chinese hanfu and ancient court attire with intricate embroidery silk textures, natural Asian skin tones with realistic pores and fabric weave detail, true human anatomy and proportions, shallow depth of field with creamy bokeh, soft natural daylight or candlelit palace ambience, subtle film grain, 35mm and anamorphic cinematic framing, elegant muted jewel-tone period color grading, detailed palace garden mountain and historical architecture environments, consistent actor appearance and costume continuity across shots, avoid cartoon or anime features, avoid 3D render look, avoid illustration style, avoid modern clothing and props, avoid plastic waxy skin, avoid over-smoothing beauty filter',
-    description: '真人古装影视质感，汉服宫装与历史场景写实成片',
+    description: '真人古装影视质感，权谋/宅斗/穿越汉服写实成片',
   },
   {
     name: '真人现代剧', value: 'live-xiandai', sortOrder: 2,
     prompt: 'ultra-realistic cinematic modern Chinese short-drama live-action look, contemporary urban film photography, authentic present-day fashion and everyday clothing with natural fabric textures, natural Asian skin tones with realistic pores and makeup detail, true human anatomy and proportions, shallow depth of field with creamy bokeh, soft natural daylight or warm city night ambience, subtle film grain, 35mm and anamorphic cinematic framing, clean contemporary color grading with soft contrast, detailed modern city streets apartments cafes offices and lifestyle environments, consistent actor appearance and outfit continuity across shots, avoid cartoon or anime features, avoid 3D render look, avoid illustration style, avoid ancient costume hanfu and period props, avoid plastic waxy skin, avoid over-smoothing beauty filter',
-    description: '真人现代都市影视质感，当代服饰与城市场景写实成片',
+    description: '真人现代都市影视质感，霸总/战神/职场/甜宠写实成片',
   },
   {
-    name: '3D 漫剧', value: '3d', sortOrder: 3,
-    prompt: 'premium Chinese 3D manju / donghua character key art, high-end game CG beauty render like polished Unreal Engine character showcase, elegant stylized anime-idol face with large luminous eyes refined brows small nose soft lips, smooth porcelain skin with gentle blush no visible pores freckles or real-photo makeup texture, silky flowing hair with crisp strand highlights, slim graceful body proportions, richly detailed fantasy costume with intricate gold filigree embroidery silk and metal materials, soft cinematic beauty lighting with delicate rim light, shallow glamorous depth of field, vivid jewel-tone color grading, ultra-detailed fabric and jewelry, masterpiece 3D anime character still clearly not a real person, avoid live-action photography, avoid real human skin pores and documentary film grain, avoid flat 2D cel anime line art, avoid chibi, avoid low-poly blurry plastic look',
-    description: '竖屏 3D 漫剧：精美游戏 CG 二次元角色，非真人写真',
+    name: '真人年代 / 民国', value: 'live-niandai', sortOrder: 3,
+    prompt: 'ultra-realistic cinematic Chinese period retro live-action drama look, authentic 1930s Republic-era or 1980s-1990s vintage Chinese film photography, period-accurate tailoring qipao trench coats wool suits cotton jackets and vintage hairstyles with authentic weathered fabric textures, natural Asian skin tones with realistic pores and subtle warmth, true human anatomy and proportions, nostalgic 35mm Kodak film grain and soft halation, warm amber and muted teal vintage color grading, atmospheric old Shanghai boulevards shikumen alleys brick courtyards vintage factories and dimly lit parlors, consistent actor appearance and period costume continuity across shots, avoid modern smartphones skyscrapers or contemporary streetwear, avoid ancient hanfu, avoid cartoon or anime features, avoid 3D render look, avoid plastic waxy skin',
+    description: '80/90年代致富剧与民国豪门谍战复古影视质感',
   },
   {
-    name: '日漫赛璐璐', value: 'anime', sortOrder: 4,
-    prompt: 'Japanese TV anime style, clean cel shading with hard-edged shadow shapes, crisp uniform black line art, vivid saturated color palette, expressive large-eyed character design with on-model proportions, detailed hand-painted anime backgrounds, dramatic anime key lighting with screentone highlights, key-visual poster quality, consistent character design across shots, avoid 3D CGI look, avoid painterly soft blending, avoid watercolor texture, avoid photorealism, avoid thick western comic outlines',
-    description: '日式赛璐璐动画风格',
+    name: '3D 现代漫剧', value: '3d-modern', sortOrder: 4,
+    prompt: 'premium Chinese modern 3D manju / next-gen urban game CG character key art like high-end Unreal Engine 5 romance and sci-fi urban cinematic render, handsome and gorgeous stylized 3D anime-idol faces with luminous expressive eyes refined features and smooth porcelain skin with no real-photo pores or documentary grain, silky modern hairstyles with crisp strand highlights, sleek contemporary fashion tailored suits trench coats evening gowns streetwear and modern accessories with realistic PBR fabric leather and metal textures, glamorous modern city skyline luxury apartments rain-slicked neon streets and upscale interiors, cinematic beauty lighting with soft rim light and shallow depth of field, polished contemporary color grading, clearly stylized 3D virtual character not a live-action photo, avoid live-action photography, avoid real human skin pores, avoid ancient hanfu or fantasy armor, avoid flat 2D cel anime line art, avoid chibi, avoid low-poly plastic look',
+    description: '次世代都市 3D 漫剧（对标恋与深空/吞噬星空都市篇），现代穿搭非真人',
   },
   {
-    name: '吉卜力手绘', value: 'ghibli', sortOrder: 5,
-    prompt: 'Studio Ghibli hand-drawn animation style, soft painterly brushwork with organic hand-crafted line quality, lush warm watercolor painted backgrounds, gentle natural daylight with nostalgic warm glow, muted earthy natural color palette, whimsical cozy storybook atmosphere, subtle film-grain softness, theatrical background art quality, consistent character design across shots, avoid hard cel shading, avoid 3D render look, avoid neon over-saturated colors, avoid sharp digital edges, avoid photorealism',
-    description: '吉卜力手绘治愈风',
+    name: '3D 仙侠漫剧', value: '3d', sortOrder: 5,
+    prompt: 'premium Chinese 3D xianxia manju / donghua character key art, high-end game CG beauty render like polished Unreal Engine character showcase, elegant stylized anime-idol face with large luminous eyes refined brows small nose soft lips, smooth porcelain skin with gentle blush no visible pores freckles or real-photo makeup texture, silky flowing long hair with crisp strand highlights, slim graceful body proportions, richly detailed xianxia fantasy and ancient costume with intricate gold filigree embroidery flowing silk and metallic ornaments, soft cinematic beauty lighting with delicate rim light, shallow glamorous depth of field, vivid jewel-tone color grading, ultra-detailed fabric and jewelry, masterpiece 3D anime character still clearly not a real person, avoid live-action photography, avoid real human skin pores and documentary film grain, avoid modern streetwear, avoid flat 2D cel anime line art, avoid chibi, avoid low-poly blurry plastic look',
+    description: '玄幻修仙/古风 3D 国漫 CG 角色，丝绸金饰高细节、非真人写真',
   },
   {
-    name: '水彩绘本', value: 'watercolor', sortOrder: 6,
-    prompt: 'delicate watercolor storybook illustration, soft translucent color washes, visible cold-press paper texture, fluid hand-painted brushstrokes with gentle pigment bleeds, light airy atmosphere, harmonious pastel palette, whimsical children book charm, loose expressive edges, consistent character design across shots, avoid bold black outlines, avoid digital airbrush look, avoid harsh contrast, avoid 3D rendering, avoid photorealism',
-    description: '水彩插画质感',
-  },
-  {
-    name: '美式漫画', value: 'comic', sortOrder: 7,
-    prompt: 'Western graphic-novel comic book style, bold confident black ink outlines, halftone dot shading and screentone gradients, dynamic saturated colors with dramatic contrast, dramatic spotlight lighting, flat graphic print look, sharp inking details, dynamic cinematic composition, consistent character design across shots, avoid painterly soft blending, avoid watercolor washes, avoid photorealistic rendering, avoid 3D CGI look, avoid anime cel shading',
-    description: '美式漫画粗线条风格',
-  },
-  {
-    name: '国风 2.5D', value: 'guofeng', sortOrder: 8,
+    name: '国风 2.5D', value: 'guofeng', sortOrder: 6,
     prompt: 'Chinese guofeng 2.5D illustration style, semi-realistic donghua-quality character art, elegant flowing line work, rich traditional Chinese aesthetic elements, layered ink-wash inspired atmospheric backgrounds, refined silk and fabric textures, soft luminous lighting with gentle haze, sophisticated muted jewel-tone palette, xianxia drama poster quality, consistent character design across shots, avoid flat cel shading, avoid western comic ink style, avoid photorealism, avoid plastic 3D look, avoid modern clothing and props unless specified',
-    description: '国风动画/仙侠剧质感，2.5D 半写实',
+    description: '国风动画/仙侠剧质感，2.5D 半写实主力画风',
   },
   {
-    name: '韩系网漫', value: 'webtoon', sortOrder: 9,
+    name: '赛博科幻 / 末世', value: 'scifi-cyber', sortOrder: 7,
+    prompt: 'cinematic sci-fi cyberpunk and post-apocalyptic visual style, high-budget futuristic concept art and Unreal Engine cinematic look, sleek tactical armor exosuits weathered survival gear and holographic HUD interfaces, towering megacities rain-soaked neon alleys ruined wasteland fortresses and glowing energy effects, dramatic volumetric fog cyan-magenta and tungsten rim lighting, crisp metallic carbon-fiber and distressed concrete textures, anamorphic lens flare and high-contrast cinematic color grading, consistent character design and gear continuity across shots, avoid pastoral fairytale look, avoid ancient hanfu, avoid flat pastel cartoon, avoid low-detail blurry surfaces',
+    description: '科幻机甲、赛博朋克与末世求生废土硬核视觉',
+  },
+  {
+    name: '韩系网漫', value: 'webtoon', sortOrder: 8,
     prompt: 'Korean webtoon manhwa style, clean digital painting with soft gradient shading, slim elegant character proportions, large expressive eyes with detailed highlights, soft glowing skin rendering, romantic dreamy lighting, modern pastel-to-vivid color palette, detailed fashion and fabric rendering, webtoon key visual quality, consistent character design across shots, avoid heavy black ink outlines, avoid halftone dots, avoid 3D render look, avoid watercolor paper texture, avoid chibi proportions',
-    description: '韩国条漫/网漫精致上色风',
+    description: '韩国条漫/网漫精致上色风，女频甜宠/霸总主力',
   },
   {
-    name: '黑白漫画', value: 'noir', sortOrder: 10,
+    name: '日漫赛璐璐', value: 'anime', sortOrder: 9,
+    prompt: 'Japanese TV anime style, clean cel shading with hard-edged shadow shapes, crisp uniform black line art, vivid saturated color palette, expressive large-eyed character design with on-model proportions, detailed hand-painted anime backgrounds, dramatic anime key lighting with screentone highlights, key-visual poster quality, consistent character design across shots, avoid 3D CGI look, avoid painterly soft blending, avoid watercolor texture, avoid photorealism, avoid thick western comic outlines',
+    description: '日式赛璐璐 2D 动画风格，热血/校园/异能',
+  },
+  {
+    name: '暗黑悬疑电影', value: 'suspense-noir', sortOrder: 10,
+    prompt: 'cinematic dark suspense thriller film look, neo-noir mystery drama photography, high-contrast chiaroscuro lighting with deep moody shadows and cold rain-slicked reflections, tense atmospheric interiors dim corridors flickering fluorescent lights and foggy midnight streets, muted desaturated teal-slate and cold amber film color grading, subtle 35mm film grain, sharp psychological tension in character expressions and body language, realistic modern clothing and grounded gritty environments, consistent character appearance across shots, avoid bright cheerful pastel tones, avoid comedy cartoon look, avoid flat even studio lighting, avoid anime or chibi features',
+    description: '高张力暗调电影质感，刑侦/循环/规则怪谈悬疑专属',
+  },
+  {
+    name: '吉卜力手绘', value: 'ghibli', sortOrder: 11,
+    prompt: 'Studio Ghibli hand-drawn animation style, soft painterly brushwork with organic hand-crafted line quality, lush warm watercolor painted backgrounds, gentle natural daylight with nostalgic warm glow, muted earthy natural color palette, whimsical cozy storybook atmosphere, subtle film-grain softness, theatrical background art quality, consistent character design across shots, avoid hard cel shading, avoid 3D render look, avoid neon over-saturated colors, avoid sharp digital edges, avoid photorealism',
+    description: '吉卜力手绘治愈风，适合情感/童话/治愈题材',
+  },
+  {
+    name: '美式漫画', value: 'comic', sortOrder: 12,
+    prompt: 'Western graphic-novel comic book style, bold confident black ink outlines, halftone dot shading and screentone gradients, dynamic saturated colors with dramatic contrast, dramatic spotlight lighting, flat graphic print look, sharp inking details, dynamic cinematic composition, consistent character design across shots, avoid painterly soft blending, avoid watercolor washes, avoid photorealistic rendering, avoid 3D CGI look, avoid anime cel shading',
+    description: '美式漫画粗线条风格，适合出海/硬派题材',
+  },
+  {
+    name: '黑白漫画', value: 'noir', sortOrder: 13,
     prompt: 'black and white manga illustration, high-contrast monochrome ink work, dynamic hatching and cross-hatching shading, bold solid blacks with dramatic negative space, screentone gray gradation, expressive confident ink linework, cinematic noir lighting, professional manga page quality, consistent character design across shots, strictly no color, avoid grayscale blur smudging, avoid painterly soft edges, avoid photorealism, avoid 3D render look',
-    description: '黑白漫/ Noir 高对比墨水风',
+    description: '黑白漫 / Noir 高对比墨水风',
+  },
+  {
+    name: '水彩绘本', value: 'watercolor', sortOrder: 14,
+    prompt: 'delicate watercolor storybook illustration, soft translucent color washes, visible cold-press paper texture, fluid hand-painted brushstrokes with gentle pigment bleeds, light airy atmosphere, harmonious pastel palette, whimsical children book charm, loose expressive edges, consistent character design across shots, avoid bold black outlines, avoid digital airbrush look, avoid harsh contrast, avoid 3D rendering, avoid photorealism',
+    description: '水彩插画绘本质感',
   },
 ]
 
@@ -486,6 +506,8 @@ const LEGACY_SEED_PROMPTS: Record<string, string | string[]> = {
     'stylized Chinese 3D manju / donghua CG animation still, clearly animated 3D character not a real person, game-cinematic Unreal-style render with stylized proportions, slightly larger expressive eyes, simplified smooth skin without pores freckles or real makeup texture, clean sculpted cartoon-realistic facial planes, PBR costume materials with crisp fabric detail, soft studio key light plus rim light, polished cinematic color grading, sharp focus, consistent 3D character design across shots, look like premium vertical short-drama 3D animation key art, avoid photorealism, avoid live-action film still, avoid real human photography, avoid skin pores and subsurface-scattering hyperreal faces, avoid documentary camera bokeh and film grain, avoid 2D flat cel shading, avoid anime line art, avoid low-poly blurry look',
     // v4：偏 flat toon → 改为精美游戏 CG 二次元角色（大眼瓷肌、服饰金饰高细节）
     'Chinese 3D anime / donghua manju key art, stylized 3D cartoon animation character clearly not a real person, anime-like large expressive eyes and simplified cute-handsome facial features, smooth porcelain-like stylized skin with no pores freckles or real makeup, soft toon-shaded 3D look with gentle cel-inspired color blocks plus subtle ambient occlusion, slightly exaggerated anime proportions, glossy anime hair strands, colorful costume with clean readable shapes, soft studio rim light, vivid anime color grading, sharp focus, consistent 3D anime character design across shots, premium vertical short-drama 3D anime still, avoid photorealism, avoid live-action film still, avoid real human photography, avoid hyperreal Unreal skin SSS, avoid documentary bokeh and film grain, avoid western comic ink, avoid low-poly blurry look',
+    // v5：拆分 3D 现代漫剧 / 3D 仙侠漫剧 前的通用 3D 漫剧种子
+    'premium Chinese 3D manju / donghua character key art, high-end game CG beauty render like polished Unreal Engine character showcase, elegant stylized anime-idol face with large luminous eyes refined brows small nose soft lips, smooth porcelain skin with gentle blush no visible pores freckles or real-photo makeup texture, silky flowing hair with crisp strand highlights, slim graceful body proportions, richly detailed fantasy costume with intricate gold filigree embroidery silk and metal materials, soft cinematic beauty lighting with delicate rim light, shallow glamorous depth of field, vivid jewel-tone color grading, ultra-detailed fabric and jewelry, masterpiece 3D anime character still clearly not a real person, avoid live-action photography, avoid real human skin pores and documentary film grain, avoid flat 2D cel anime line art, avoid chibi, avoid low-poly blurry plastic look',
   ],
   anime: 'Japanese anime style, cel shading, clean crisp line art, vivid saturated colors, expressive character designs, detailed painted backgrounds',
   ghibli: 'Studio Ghibli style, hand-drawn animation, soft watercolor painted backgrounds, warm nostalgic lighting, gentle natural palette, whimsical cozy atmosphere',

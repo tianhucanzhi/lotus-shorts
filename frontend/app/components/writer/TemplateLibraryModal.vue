@@ -353,6 +353,9 @@ async function removeTpl(id: number) {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 720px) {
+  .modal-mask { padding: 8px; }
+  .modal-card { max-height: 92dvh; }
+  .modal-body { padding: 12px; }
   .tpl-grid, .decon-row { grid-template-columns: 1fr; }
 }
 </style>

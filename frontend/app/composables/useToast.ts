@@ -21,8 +21,8 @@ const NETWORK_RE = /failed to fetch|network ?error|load failed|network request f
 const NONJSON_RE = /unexpected token|not valid json|failed to parse/i
 const SERVER5XX_RE = /(^|\D)5\d{2}(\D|$)|internal server error|服务器内部错误/i
 const AUTH_RE = /(^|\D)40[13](\D|$)|unauthorized|forbidden|invalid[\s_-]?api[\s_-]?key|authentication|鉴权/i
-/** 余额/额度不足（含 Real-API 402 Insufficient balance） */
-const BALANCE_RE = /insufficient\s*balance|payment\s*required|(^|\D)402(\D|$)|余额不足|额度不足|账户.*欠费|balance.*(low|negative|insufficient)|required\s*\$/i
+/** 余额/额度不足（含 Real-API 402 Insufficient balance / insufficient_quota） */
+const BALANCE_RE = /insufficient[\s_-]*(balance|quota|credit)|payment\s*required|(^|\D)402(\D|$)|余额不足|余額不足|额度不足|账户.*欠费|balance.*(low|negative|insufficient)|required\s*\$/i
 const RATELIMIT_RE = /(^|\D)429(\D|$)|rate[\s_-]?limit|too many requests|请求过于频繁|限流/i
 const TIMEOUT_RE = /timeout|timed out|polling exceeded|超时/i
 /** 技术特征：出现即判定不可直接透传给用户 */

@@ -32,6 +32,7 @@ import writer from './routes/writer.js'
 import { authContext, requireAuthIfSaas } from './middleware/auth.js'
 import { requestLogger, errorHandler } from './middleware/logger.js'
 import { ensureDefaultAdmin } from './services/auth.js'
+import { ensureBuiltinVoiceAssets } from './services/voice-presets.js'
 import { resumeInterruptedTasks } from './services/generation.js'
 import {
   canvasWebReady,
@@ -127,6 +128,7 @@ for (const prefix of ['/v1beta', '/v1', '/sys', '/qwen', '/volcengine', '/vidu',
 }
 
 // Serve static files (storage)
+ensureBuiltinVoiceAssets()
 app.use('/static/*', async (c, next) => {
   await next()
   if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')

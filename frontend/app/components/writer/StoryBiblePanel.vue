@@ -555,4 +555,40 @@ function removeItem(key: 'characters' | 'scenes' | 'props' | 'foreshadowing', id
   .bible-core-grid,
   .cards-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 768px) {
+  .bible-top { padding: 12px; }
+  .bible-head-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .bible-head-actions .btn { justify-content: center; }
+  .bible-subtabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .bible-subtabs::-webkit-scrollbar { display: none; }
+  .subtab,
+  .bible-subtabs > .btn { flex-shrink: 0; }
+  .subtab-spacer { display: none; }
+  .entity-card { padding: 12px; }
+  .entity-head { flex-wrap: wrap; }
+  .entity-role-input { width: 96px; }
+  .ef-row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .ef-row label { padding-top: 0; }
+  .clue-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .clue-content-in {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}
 </style>

@@ -46,7 +46,7 @@ app.post('/', async (c) => {
     imageConfigId,
     videoConfigId,
     // 视频分辨率在创建集时固定（480p/720p/1080p），后续可通过 PUT 修改；各视频适配器再映射为厂商档位
-    resolution: ['480p', '720p', '1080p'].includes(body.resolution) ? body.resolution : '720p',
+    resolution: ['480p', '720p', '1080p'].includes(body.resolution) ? body.resolution : '480p',
     createdAt: ts,
     updatedAt: ts,
   })

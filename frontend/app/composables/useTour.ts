@@ -24,6 +24,22 @@ function writeLocal(ids: string[]) {
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(ids)) } catch { /* ignore */ }
 }
 
+function authHeaders(withJson = false): Record<string, string> {
+  const headers: Record<string, string> = withJson ? { 'Content-Type': 'application/json' } : {}
+  try {
+    const token = localStorage.getItem('lotus:auth_token')
+    if (token) headers.Authorization = `Bearer ${token}`
+  } catch { /* ignore */ }
+  return headers
+}
+
+function isAuthPageWithoutToken(): boolean {
+  if (typeof window === 'undefined') return false
+  const p = window.location.pathname
+  const hasToken = !!authHeaders().Authorization
+  return !hasToken && (p === '/login' || p.startsWith('/admin/login') || p === '/')
+}
+
 /**
  * 从服务端拉取已看过的 tour id，与本地缓存取并集（保留升级前 localStorage 里的标记）。
  * 由客户端插件在应用启动时调用；autoTour 在 onMounted 后延迟数百 ms 触发，此时已就绪。
@@ -31,11 +47,22 @@ function writeLocal(ids: string[]) {
 export function hydrateTours(): Promise<void> {
   if (hydratePromise) return hydratePromise
   hydratePromise = (async () => {
+    if (isAuthPageWithoutToken()) {
+      seenSet = new Set(readLocal())
+      hydrated = true
+      return
+    }
     try {
-      const res = await fetch('/api/v1/settings/tours-seen')
-      const json = await res.json().catch(() => null)
-      const server: string[] = Array.isArray(json?.data?.seen) ? json.data.seen : []
-      seenSet = new Set([...server, ...readLocal()])
+      const res = await fetch('/api/v1/settings/tours-seen', {
+        headers: authHeaders(),
+      })
+      if (res.ok) {
+        const json = await res.json().catch(() => null)
+        const server: string[] = Array.isArray(json?.data?.seen) ? json.data.seen : []
+        seenSet = new Set([...server, ...readLocal()])
+      } else {
+        seenSet = new Set(readLocal())
+      }
     } catch {
       seenSet = new Set(readLocal())
     }
@@ -57,10 +84,11 @@ export function markTourSeen(id: string) {
   void (async () => {
     try {
       if (!hydrated) await hydrateTours()
+      if (isAuthPageWithoutToken()) return
       seenSet.add(id)
       await fetch('/api/v1/settings/tours-seen', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(true),
         body: JSON.stringify({ seen: [...seenSet] }),
       })
     } catch { /* 服务端不可达时 localStorage 已兜底 */ }

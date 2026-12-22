@@ -124,7 +124,7 @@ const secToUs = (sec: number) => Math.max(100_000, Math.round(sec * 1_000_000))
 function resolveCanvas(aspectRatio: string | null | undefined, resolution: string | null | undefined, probe?: { width: number; height: number }) {
   if (probe?.width && probe?.height) return { width: probe.width, height: probe.height }
   const portrait = aspectRatio === '9:16'
-  const tier = String(resolution || '720p').toLowerCase()
+  const tier = String(resolution || '480p').toLowerCase()
   const long = tier === '1080p' ? 1920 : tier === '480p' ? 854 : 1280
   const short = tier === '1080p' ? 1080 : tier === '480p' ? 480 : 720
   return portrait ? { width: short, height: long } : { width: long, height: short }
@@ -161,6 +161,7 @@ export async function exportEpisodeJianyingDraft(
   const draftFolder = `${(drama?.title || 'LotusShorts').replace(/[\\/:*?"<>|\s]/g, '_')}_EP${String(episode.episodeNumber).padStart(2, '0')}`
   const sources: ZipSource[] = []
   const videoMaterials: any[] = []
+  const speedMaterials: any[] = []
   const videoSegments: any[] = []
   let timelineUs = 0
 
@@ -170,7 +171,15 @@ export async function exportEpisodeJianyingDraft(
     sources.push({ name: `${draftFolder}/${resRelName}`, filePath: getAbsolutePath(clip.relUrl) })
 
     const matId = upperUuid()
+    const speedId = upperUuid()
     const durUs = secToUs(durations[idx])
+    speedMaterials.push({
+      id: speedId,
+      mode: 0,
+      speed: 1.0,
+      type: 'speed',
+      curve_speed: null,
+    })
     videoMaterials.push({
       id: matId,
       type: 'video',
@@ -180,12 +189,32 @@ export async function exportEpisodeJianyingDraft(
       height: probes[idx].height || canvas.height,
       duration: durUs,
       has_audio: probes[idx].hasAudio,
+      crop: {
+        lower_left_x: 0.0, lower_left_y: 1.0,
+        lower_right_x: 1.0, lower_right_y: 1.0,
+        upper_left_x: 0.0, upper_left_y: 0.0,
+        upper_right_x: 1.0, upper_right_y: 0.0,
+      },
     })
     videoSegments.push({
       id: upperUuid(),
       material_id: matId,
+      extra_material_refs: [speedId],
       visible: true,
+      speed: 1.0,
       volume: 1.0,
+      render_index: 0,
+      enable_adjust: true,
+      enable_color_curves: true,
+      enable_color_wheels: true,
+      enable_lut: true,
+      clip: {
+        alpha: 1.0,
+        flip: { horizontal: false, vertical: false },
+        rotation: 0.0,
+        scale: { x: 1.0, y: 1.0 },
+        transform: { x: 0.0, y: 0.0 },
+      },
       source_timerange: { start: 0, duration: durUs },
       target_timerange: { start: timelineUs, duration: durUs },
     })
@@ -219,12 +248,21 @@ export async function exportEpisodeJianyingDraft(
     textSegments.push({
       id: upperUuid(),
       material_id: textMatId,
+      extra_material_refs: [],
       visible: true,
+      speed: 1.0,
+      render_index: 14000,
       target_timerange: {
         start: Math.round(cue.startSec * 1_000_000),
         duration: Math.max(200_000, Math.round((cue.endSec - cue.startSec) * 1_000_000)),
       },
-      clip: { transform: { x: 0, y: -0.78 } },
+      clip: {
+        alpha: 1.0,
+        flip: { horizontal: false, vertical: false },
+        rotation: 0.0,
+        scale: { x: 1.0, y: 1.0 },
+        transform: { x: 0.0, y: -0.78 },
+      },
     })
   }
 
@@ -238,7 +276,20 @@ export async function exportEpisodeJianyingDraft(
       height: canvas.height,
       ratio: canvas.height > canvas.width ? '9:16' : '16:9',
     },
-    materials: { videos: videoMaterials, texts: textMaterials, audios: [], stickers: [] },
+    materials: {
+      videos: videoMaterials,
+      texts: textMaterials,
+      speeds: speedMaterials,
+      audios: [],
+      stickers: [],
+      canvases: [],
+      effects: [],
+      transitions: [],
+      audio_fades: [],
+      sound_channel_mappings: [],
+      vocal_beautifys: [],
+      material_animations: [],
+    },
     tracks: [
       { id: upperUuid(), type: 'video', attribute: 0, flag: 0, segments: videoSegments },
       ...(textSegments.length ? [{ id: upperUuid(), type: 'text', attribute: 0, flag: 0, segments: textSegments }] : []),
@@ -255,7 +306,9 @@ export async function exportEpisodeJianyingDraft(
     draft_materials: [{ type: 0, value: [] }],
   }
 
-  sources.push({ name: `${draftFolder}/draft_content.json`, data: Buffer.from(JSON.stringify(draftContent, null, 2), 'utf8') })
+  const draftContentBuf = Buffer.from(JSON.stringify(draftContent, null, 2), 'utf8')
+  sources.push({ name: `${draftFolder}/draft_content.json`, data: draftContentBuf })
+  sources.push({ name: `${draftFolder}/draft_info.json`, data: draftContentBuf })
   sources.push({ name: `${draftFolder}/draft_meta_info.json`, data: Buffer.from(JSON.stringify(draftMetaInfo, null, 2), 'utf8') })
   if (cues.length) sources.push({ name: `${draftFolder}/subtitles.srt`, data: Buffer.from(formatSrt(cues), 'utf8') })
   const readme = [

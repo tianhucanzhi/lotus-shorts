@@ -156,11 +156,40 @@ async function runTextGenerate(instructions: string, prompt: string, opts: Model
   return String(res?.text || '').trim()
 }
 
+/** 深度提取 AI SDK / Mastra / 中转站真实错误（保留 402 / Insufficient balance / 429 等关键信号） */
+export function formatAiErrorMessage(err: any, fallback = 'AI 请求失败'): string {
+  if (!err) return fallback
+  const parts: string[] = []
+  const seen = new Set<any>()
+  const walk = (e: any, depth = 0) => {
+    if (!e || depth > 4 || seen.has(e)) return
+    seen.add(e)
+    if (typeof e === 'string') {
+      if (e.trim()) parts.push(e.trim())
+      return
+    }
+    const status = e.statusCode ?? e.status ?? e.response?.status
+    if (status) parts.push(`HTTP ${status}`)
+    if (typeof e.message === 'string' && e.message.trim()) parts.push(e.message.trim())
+    if (typeof e.responseBody === 'string' && e.responseBody.trim()) parts.push(e.responseBody.trim().slice(0, 300))
+    if (e.data && typeof e.data === 'object') {
+      const dm = e.data?.error?.message || e.data?.message
+      if (typeof dm === 'string' && dm.trim()) parts.push(dm.trim())
+    }
+    if (e.lastError) walk(e.lastError, depth + 1)
+    if (e.cause) walk(e.cause, depth + 1)
+    if (e.error) walk(e.error, depth + 1)
+  }
+  walk(err)
+  const joined = [...new Set(parts)].join(' | ')
+  return joined || fallback
+}
+
 export async function createWriterTextStream(
   instructions: string,
   prompt: string,
   opts: ModelOpts,
-): Promise<AsyncIterable<string>> {
+): Promise<{ textStream: AsyncIterable<string>; getStreamError: () => any }> {
   const model = await resolveTextModel(opts.model, opts.configId)
   const langDir = buildLanguageDirective(getContentLanguage())
   const agent = new Agent({
@@ -169,8 +198,37 @@ export async function createWriterTextStream(
     instructions: [instructions, langDir, buildBannedWordsNote(opts.userId)].filter(Boolean).join('\n\n'),
     model,
   })
-  const streamRes = await agent.stream(prompt)
-  return streamRes.textStream
+  let capturedError: any = null
+  const streamRes = await agent.stream(prompt, {
+    onError: ({ error }: any) => {
+      capturedError = error
+    },
+  } as any)
+
+  async function* wrappedStream() {
+    if (streamRes?.fullStream) {
+      for await (const part of streamRes.fullStream as AsyncIterable<any>) {
+        if (part?.type === 'text-delta') {
+          const delta = part.payload?.text ?? part.textDelta ?? part.text ?? ''
+          if (delta) yield String(delta)
+        } else if (part?.type === 'error') {
+          capturedError = part.payload?.error ?? part.error ?? part.payload ?? new Error('流式生成失败')
+          throw capturedError
+        }
+      }
+      if (capturedError) throw capturedError
+      return
+    }
+    for await (const chunk of streamRes.textStream) {
+      if (chunk) yield chunk
+    }
+    if (capturedError) throw capturedError
+  }
+
+  return {
+    textStream: wrappedStream(),
+    getStreamError: () => capturedError,
+  }
 }
 
 /** 1. 立项启动：从灵感 / 小说 / 拉片文本生成「故事圣经」 */
@@ -660,21 +718,26 @@ ${params.sourceText.slice(0, 6000)}`
   }
 }
 
-/** 8. 新建项目：AI 帮起爆款短剧名（返回 6 个带赛道与一句话卖点的候选） */
+/** 8. 新建项目：AI 帮起爆款短剧名（强绑定视觉风格题材，返回 6 个带赛道与一句话卖点的候选） */
 export async function suggestProjectTitles(params: {
   description?: string
   style?: string
+  styleDesc?: string
   hint?: string
   excludeTitles?: string[]
   count?: number
 }, opts: ModelOpts): Promise<Array<{ title: string; track: string; tagline: string }>> {
   const count = Math.min(8, Math.max(4, Number(params.count) || 6))
-  const instructions = `短剧起名专家。输出纯 JSON 数组，不要任何多余文字或解释，共 ${count} 项：
+  const styleRule = params.style
+    ? `硬性约束：所有 ${count} 个剧名、赛道与卖点必须 100% 契合视觉风格「${params.style}」${params.styleDesc ? `（${params.styleDesc}）` : ''}对应的时代背景、世界观与题材气质（如古风画风只起古风权谋/宅斗/穿越/武侠剧名，仙侠/国漫只起修仙/玄幻/热血漫剧名，赛博/科幻只起科幻/机甲/末世剧名，现代写实只起都市/悬疑/商战/甜宠剧名，严禁跑偏到不搭界的题材）。`
+    : ''
+  const instructions = `短剧爆款起名专家。${styleRule}
+输出纯 JSON 数组，不要任何多余文字或解释，共 ${count} 项：
 [{"title":"4-9字爆款剧名(无书名号)","track":"2-4字赛道","tagline":"15-26字一句话卖点"}]`
 
   const prompt = [
-    params.description ? `用户构思/简介：${params.description}` : '用户尚未填写简介，请围绕画风与当下热门短剧赛道给出风格各异的高点击剧名方案',
-    params.style ? `视觉画风：${params.style}` : '',
+    params.style ? `选定视觉风格：${params.style}${params.styleDesc ? ` — ${params.styleDesc}` : ''}` : '',
+    params.description ? `用户构思/简介：${params.description}` : '用户尚未填写简介，请完全紧扣上述视觉风格构思 6 个差异化的高点击同题材剧名',
     params.hint ? `用户当前输入的关键词/草稿名：${params.hint}` : '',
     params.excludeTitles?.length ? `请避开以下已生成过的剧名：${params.excludeTitles.join('、')}` : '',
   ].filter(Boolean).join('\n')

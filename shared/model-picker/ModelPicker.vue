@@ -15,7 +15,7 @@
         alt=""
         @error="onIconError"
       />
-      <span v-else-if="triggerFallback" class="mp-trigger-icon is-fallback">{{ triggerFallback }}</span>
+      <span v-else-if="groupByBrand && triggerFallback" class="mp-trigger-icon is-fallback">{{ triggerFallback }}</span>
       <span v-if="triggerLocal" class="mp-local">{{ localLabel }}</span>
       <span class="mp-trigger-name">{{ triggerLabel }}</span>
       <svg class="mp-chevron" viewBox="0 0 16 16" aria-hidden="true">
@@ -32,7 +32,7 @@
         :style="panelStyle"
         @keydown.esc.stop.prevent="open = false"
       >
-        <div class="mp-search">
+        <div v-if="groupByBrand || items.length > 6" class="mp-search">
           <svg class="mp-search-icon" viewBox="0 0 16 16" aria-hidden="true">
             <path fill="currentColor" d="M11.74 10.68a6 6 0 1 0-1.06 1.06l2.79 2.79a.75.75 0 1 0 1.06-1.06l-2.79-2.79ZM7 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z" />
           </svg>
@@ -83,7 +83,7 @@
                 alt=""
                 @error="onIconError"
               />
-              <span v-else class="mp-option-icon is-fallback">{{ (item.modelName || '?').slice(0, 1) }}</span>
+              <span v-else-if="groupByBrand" class="mp-option-icon is-fallback">{{ (item.modelName || '?').slice(0, 1) }}</span>
               <span class="mp-option-name">{{ item.modelName }}</span>
               <span v-if="item.local" class="mp-local">{{ localLabel }}</span>
               <span v-if="item.priceLabel" class="mp-price">{{ item.priceLabel }}</span>
