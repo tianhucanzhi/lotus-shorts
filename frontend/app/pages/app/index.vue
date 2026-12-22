@@ -182,10 +182,43 @@
         </div>
         <form @submit.prevent="saveProject" class="dialog-form">
           <div class="dialog-body">
-            <label class="field">
-              <span class="field-label">{{ t('index.createDialog.name') }} <span class="required">*</span></span>
+            <div class="field">
+              <div class="field-label-row">
+                <span class="field-label">{{ t('index.createDialog.name') }} <span class="required">*</span></span>
+                <button
+                  type="button"
+                  class="ai-title-btn"
+                  :disabled="suggestingTitles || coverBusy"
+                  @click="suggestProjectTitlesNow(false)"
+                >
+                  <Loader2 v-if="suggestingTitles" :size="12" class="spin" />
+                  <Sparkles v-else :size="12" />
+                  <span>{{ suggestingTitles ? 'AI 构思中...' : (titleSuggestions.length ? '换一批剧名' : 'AI 帮起名') }}</span>
+                </button>
+              </div>
               <input v-model="form.title" class="input" :placeholder="t('index.createDialog.namePlaceholder')" required autofocus />
-            </label>
+              <div v-if="titleSuggestions.length" class="title-suggest-box">
+                <div class="ts-head">
+                  <span>点击任意候选即可选用（简介为空时将一并填入卖点）</span>
+                  <button type="button" class="ts-close" title="收起" @click="titleSuggestions = []">×</button>
+                </div>
+                <div class="ts-grid">
+                  <button
+                    v-for="(item, idx) in titleSuggestions"
+                    :key="idx"
+                    type="button"
+                    :class="['ts-card', { selected: form.title === item.title }]"
+                    @click="pickSuggestedTitle(item)"
+                  >
+                    <div class="ts-card-top">
+                      <strong class="ts-title">{{ item.title }}</strong>
+                      <span class="ts-track">{{ item.track }}</span>
+                    </div>
+                    <p v-if="item.tagline" class="ts-tagline">{{ item.tagline }}</p>
+                  </button>
+                </div>
+              </div>
+            </div>
             <label class="field">
               <span class="field-label">{{ t('index.createDialog.description') }} <span class="optional">{{ t('common.optional') }}</span></span>
               <textarea
@@ -302,8 +335,8 @@
 import { toast } from 'vue-sonner'
 import { toastError } from '~/composables/useToast'
 import { useI18n } from 'vue-i18n'
-import { Clock, CircleHelp, Loader2 } from 'lucide-vue-next'
-import { dramaAPI, stylePresetAPI, uploadAPI, taskAPI } from '~/composables/useApi'
+import { Clock, CircleHelp, Loader2, Sparkles } from 'lucide-vue-next'
+import { dramaAPI, stylePresetAPI, uploadAPI, taskAPI, writerAPI } from '~/composables/useApi'
 import BaseSelect from '~/components/BaseSelect.vue'
 import { startTour, autoTour } from '~/composables/useTour'
 import { thumbOf, thumbFallback } from '~/composables/useMedia'
@@ -321,6 +354,36 @@ const coverGenerating = ref(false)
 const coverBusy = computed(() => coverUploading.value || coverGenerating.value || savingProject.value)
 const coverFileInput = ref(null)
 const coverViewerOpen = ref(false)
+const suggestingTitles = ref(false)
+const titleSuggestions = ref([])
+
+async function suggestProjectTitlesNow() {
+  suggestingTitles.value = true
+  try {
+    const excludeTitles = titleSuggestions.value.map(x => x.title)
+    const res = await writerAPI.suggestTitles({
+      description: form.value.description?.trim() || undefined,
+      style: styleLabel(form.value.style) || form.value.style || undefined,
+      hint: form.value.title?.trim() || undefined,
+      excludeTitles,
+      count: 6,
+    })
+    titleSuggestions.value = res?.items || []
+    if (!titleSuggestions.value.length) toast.warning('未生成候选剧名，请重试')
+  } catch (e) {
+    toastError(e)
+  } finally {
+    suggestingTitles.value = false
+  }
+}
+
+function pickSuggestedTitle(item) {
+  form.value.title = item.title
+  if (!form.value.description?.trim() && item.tagline) {
+    form.value.description = item.tagline
+  }
+  toast.success(`已选用剧名《${item.title}》`)
+}
 /** 编辑项目：封面 AI 生成是否引用素材库人物形象 */
 const useLibraryCharacters = ref(true)
 
@@ -418,6 +481,7 @@ function resetProjectForm() {
   editingId.value = null
   useLibraryCharacters.value = true
   coverViewerOpen.value = false
+  titleSuggestions.value = []
   form.value = {
     title: '',
     description: '',
@@ -1161,5 +1225,125 @@ onMounted(() => setTimeout(() => autoTour('index', INDEX_TOUR, t), 600))
   .dialog-foot { flex-direction: column-reverse; }
   .dialog-foot .btn { width: 100%; }
   .cover-more { opacity: 1; }
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ai-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ai-title-btn:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.ai-title-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.title-suggest-box {
+  margin-top: 6px;
+  padding: 9px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle, var(--bg-1));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.ts-close {
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.ts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.ts-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.ts-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.ts-card.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-bg) 45%, var(--surface-raised));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.ts-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ts-title {
+  font-size: 12.5px;
+  color: var(--text-0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-track {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+.ts-tagline {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 640px) {
+  .ts-grid { grid-template-columns: 1fr; }
 }
 </style>

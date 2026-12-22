@@ -99,6 +99,7 @@ export const api = {
   get: <T = any>(p: string) => req<T>('GET', p),
   post: <T = any>(p: string, b?: any) => req<T>('POST', p, b),
   put: <T = any>(p: string, b?: any) => req<T>('PUT', p, b),
+  patch: <T = any>(p: string, b?: any) => req<T>('PATCH', p, b),
   del: <T = any>(p: string) => req<T>('DELETE', p),
 }
 
@@ -387,4 +388,112 @@ export const serverUpdateAPI = {
   state: () => api.get('/server-update/state'),
   check: () => api.post('/server-update/check'),
   apply: () => api.post('/server-update/apply'),
+}
+
+/** 消费 POST SSE 流（编剧室流式写剧本 / 划词精修） */
+export async function streamSSEPost(
+  path: string,
+  body: any,
+  handlers: {
+    onChunk?: (text: string) => void
+    onDone?: (payload: any) => void
+    signal?: AbortSignal
+  },
+): Promise<any> {
+  const resp = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+    signal: handlers.signal,
+  })
+  if (resp.status === 401) {
+    handleUnauthorized()
+    throw new Error('请先登录')
+  }
+  const contentType = resp.headers.get('Content-Type') || ''
+  if (!resp.ok || contentType.includes('application/json')) {
+    const json = await resp.json().catch(() => null)
+    throw new Error(json?.message || `请求失败（${resp.status}）`)
+  }
+  if (!resp.body) throw new Error('浏览器不支持流式响应')
+
+  const reader = resp.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+  let currentEvent = 'message'
+  let donePayload: any = null
+
+  const processBlock = (block: string) => {
+    let ev = 'message'
+    const dataLines: string[] = []
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith('event:')) ev = line.slice(6).trim()
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim())
+    }
+    if (!dataLines.length) return
+    currentEvent = ev
+    const raw = dataLines.join('\n')
+    let parsed: any = raw
+    try { parsed = JSON.parse(raw) } catch { /* plain text */ }
+    if (currentEvent === 'chunk') {
+      handlers.onChunk?.(typeof parsed === 'string' ? parsed : (parsed?.text || ''))
+    } else if (currentEvent === 'done') {
+      donePayload = parsed
+      handlers.onDone?.(parsed)
+    } else if (currentEvent === 'error') {
+      throw new Error(parsed?.message || '流式生成失败')
+    }
+  }
+
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split(/\r?\n\r?\n/)
+    buffer = parts.pop() || ''
+    for (const part of parts) {
+      if (part.trim()) processBlock(part)
+    }
+  }
+  if (buffer.trim()) processBlock(buffer)
+  return donePayload
+}
+
+export const writerAPI = {
+  suggestTitles: (data: { description?: string; style?: string; hint?: string; excludeTitles?: string[]; count?: number }) =>
+    api.post<{ items: Array<{ title: string; track: string; tagline: string }> }>('/writer/suggest-titles', data),
+  suggestIdeas: (dramaId: number, data: { genreTrack?: string; hint?: string; excludeAngles?: string[]; count?: number; model?: string; configId?: number }) =>
+    api.post<{ items: Array<{ angle: string; hookTitle: string; idea: string }> }>(`/writer/${dramaId}/ai/suggest-ideas`, data),
+  workspace: (dramaId: number) => api.get(`/writer/${dramaId}/workspace`),
+  saveBible: (dramaId: number, data: any) => api.put(`/writer/${dramaId}/bible`, data),
+  createBeat: (dramaId: number, data: any) => api.post(`/writer/${dramaId}/beats`, data),
+  updateBeat: (dramaId: number, beatId: number, data: any) => api.put(`/writer/${dramaId}/beats/${beatId}`, data),
+  deleteBeat: (dramaId: number, beatId: number) => api.del(`/writer/${dramaId}/beats/${beatId}`),
+  reorderBeats: (dramaId: number, ids: number[]) => api.patch(`/writer/${dramaId}/beats/reorder`, { ids }),
+  bootstrap: (dramaId: number, data: any) => api.post(`/writer/${dramaId}/ai/bootstrap`, data),
+  generateBeats: (dramaId: number, data: any) => api.post(`/writer/${dramaId}/ai/generate-beats`, data),
+  streamEpisode: (dramaId: number, data: any, handlers: { onChunk?: (t: string) => void; onDone?: (p: any) => void; signal?: AbortSignal }) =>
+    streamSSEPost(`/writer/${dramaId}/ai/stream-episode`, data, handlers),
+  refineSelection: (dramaId: number, data: any, handlers: { onChunk?: (t: string) => void; onDone?: (p: any) => void; signal?: AbortSignal }) =>
+    streamSSEPost(`/writer/${dramaId}/ai/refine-selection`, data, handlers),
+  diagnose: (dramaId: number, data: any) => api.post(`/writer/${dramaId}/ai/diagnose`, data),
+  extractBeatMeta: (dramaId: number, data: any) => api.post(`/writer/${dramaId}/ai/extract-beat-meta`, data),
+  syncAssets: (dramaId: number) => api.post(`/writer/${dramaId}/sync-assets`),
+  syncEpisodes: (dramaId: number, beatIds?: number[]) => api.post(`/writer/${dramaId}/sync-episodes`, beatIds ? { beatIds } : {}),
+  templates: () => api.get('/writer/templates'),
+  deconstructTemplate: (data: any) => api.post('/writer/templates/deconstruct', data),
+  deleteTemplate: (id: number) => api.del(`/writer/templates/${id}`),
+  exportFile: (dramaId: number, format: 'docx' | 'md', dramaTitle: string) =>
+    downloadWithAuth(`/writer/${dramaId}/export?format=${format}`, `${dramaTitle}-标准剧本.${format}`),
+  openPrintableHtml: async (dramaId: number) => {
+    const resp = await fetch(`${BASE}/writer/${dramaId}/export?format=html`, { headers: authHeaders() })
+    if (!resp.ok) throw new Error('导出预览失败')
+    const html = await resp.text()
+    const win = window.open('', '_blank')
+    if (win) {
+      win.document.open()
+      win.document.write(html)
+      win.document.close()
+    }
+  },
 }

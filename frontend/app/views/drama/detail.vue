@@ -33,8 +33,12 @@
       </button>
     </div>
 
-    <!-- 主 Tab：剧集列表 / 素材库 -->
+    <!-- 主 Tab：剧本创作（编剧室） / 剧集列表 / 素材库 -->
     <nav class="page-tabs">
+      <button type="button" :class="['tab-btn', { on: activeTab === 'writer' }]" @click="activeTab = 'writer'">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        {{ t('detail.tabs.writer') }}
+      </button>
       <button type="button" :class="['tab-btn', { on: activeTab === 'episodes' }]" @click="activeTab = 'episodes'">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.5"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="10" y1="8" x2="10" y2="16"/><line x1="13" y1="8" x2="13" y2="16"/><line x1="16" y1="8" x2="16" y2="16"/></svg>
         {{ t('detail.tabs.episodes') }}
@@ -47,7 +51,14 @@
       </button>
     </nav>
 
-    <div v-if="activeTab === 'episodes'" class="ep-grid">
+    <WritersRoom
+      v-if="activeTab === 'writer'"
+      :drama-id="drama.id"
+      :drama-title="drama.title"
+      @synced="onWriterSynced"
+    />
+
+    <div v-else-if="activeTab === 'episodes'" class="ep-grid">
       <div
         v-for="(ep, i) in drama.episodes"
         :key="ep.id"
@@ -672,6 +683,7 @@ import { toastError } from '~/composables/useToast'
 import { useI18n } from 'vue-i18n'
 import { dramaAPI, episodeAPI, characterAPI, sceneAPI, propAPI, uploadAPI } from '~/composables/useApi'
 import BaseSelect from '~/components/BaseSelect.vue'
+import WritersRoom from '~/components/writer/WritersRoom.vue'
 
 const { t, locale } = useI18n()
 
@@ -795,6 +807,9 @@ async function confirmDelEpisode() {
 
 /* ===== 素材库 Tab ===== */
 const activeTab = ref('episodes')
+async function onWriterSynced() {
+  await load()
+}
 const assetTab = ref('all')
 const assetViewer = ref({ open: false, src: '', title: '' })
 const pendingMaterials = ref(new Set())

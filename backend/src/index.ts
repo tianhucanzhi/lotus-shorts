@@ -28,6 +28,7 @@ import storage from './routes/storage.js'
 import serverUpdate from './routes/serverUpdate.js'
 import auth from './routes/auth.js'
 import admin from './routes/admin.js'
+import writer from './routes/writer.js'
 import { authContext, requireAuthIfSaas } from './middleware/auth.js'
 import { requestLogger, errorHandler } from './middleware/logger.js'
 import { ensureDefaultAdmin } from './services/auth.js'
@@ -94,6 +95,7 @@ api.route('/props', props)
 api.route('/storage', storage)
 api.route('/settings', settings)
 api.route('/server-update', serverUpdate)
+api.route('/writer', writer)
 
 app.route('/api/v1', api)
 

@@ -508,6 +508,7 @@
       "addEpisode": "添加集"
     },
     "tabs": {
+      "writer": "剧本创作",
       "episodes": "剧集列表",
       "assets": "素材库"
     },
@@ -953,6 +954,10 @@
       "reextract": "重提{type}",
       "extractShort": "提{type}",
       "reextractShort": "重提{type}",
+      "batchAll": "一键批量生成",
+      "batchAllShort": "一键生成",
+      "batchAllDone": "全部角色、场景、道具图片均已生成",
+      "batchAllStarted": "已开始一键批量生成（角色 {chars} · 场景 {scenes} · 道具 {props}）",
       "batchChar": "批量生成角色",
       "batchScene": "批量生成场景",
       "batchProp": "批量生成道具",

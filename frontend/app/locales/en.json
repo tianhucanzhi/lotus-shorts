@@ -498,6 +498,7 @@
       "addEpisode": "Add Episode"
     },
     "tabs": {
+      "writer": "Writers' Room",
       "episodes": "Episodes",
       "assets": "Asset Library"
     },
@@ -943,6 +944,10 @@
       "reextract": "Re-extract {type}",
       "extractShort": "{type}",
       "reextractShort": "Re-{type}",
+      "batchAll": "Generate All",
+      "batchAllShort": "Gen All",
+      "batchAllDone": "All character, scene, and prop images are already generated",
+      "batchAllStarted": "Started batch generation ({chars} chars · {scenes} scenes · {props} props)",
       "batchChar": "Batch Characters",
       "batchScene": "Batch Scenes",
       "batchProp": "Batch Props",

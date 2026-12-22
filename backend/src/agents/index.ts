@@ -32,11 +32,11 @@ export const DEFAULT_PROMPTS: Record<string, { name: string; instructions: strin
 
 格式化剧本格式：
 - 场景头：## S编号 | 内景/外景 · 地点 | 时间段
-- 动作描写：自然段落，不包含镜头语言
-- 对白：角色名：（状态/表情）台词内容
-- 每个场景 30-60 秒内容
+- 动作描写：自然生动、画面具象，不包含镜头语言
+- 对白：角色名：（状态/表情）台词内容（短句有力、有交锋感）
+- 全集 2-4 个场景，严格锚定 read_episode_script 返回的 target_chars_min ~ target_chars_max 字数区间（理想约 target_chars_ideal 字，按 500 字/分钟 对应目标时长，90 秒剧本须写够 660-840 字）：既不能写得太短低于下限（原文若是大纲/梗概请充分展开场景与对白），也不能超上限注水。
 
-注意：你必须自己完成改写工作，不要只返回指令。读取内容后直接输出改写结果并保存。`,
+注意：你必须自己完成改写工作，不要只返回指令。读取内容后直接输出达标字数的改写结果并保存。`,
   },
   extractor: {
     name: '角色场景提取',
@@ -343,6 +343,10 @@ function createMaxTokensFetch(providerName: string, inner?: typeof fetch): typeo
     } catch { /* 解析失败则原样透传 */ }
     return base(input, init)
   }
+}
+
+export async function resolveTextModel(modelOverride?: string, textConfigId?: number) {
+  return getModel(undefined, modelOverride, textConfigId)
 }
 
 async function getModel(fileModel: string | undefined, modelOverride?: string, textConfigId?: number) {

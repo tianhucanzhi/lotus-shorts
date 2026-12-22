@@ -343,3 +343,57 @@ export const appSettings = sqliteTable('app_settings', {
   value: text('value').notNull(),
   updatedAt: text('updated_at').notNull(),
 })
+
+export const dramaStoryBibles = sqliteTable('drama_story_bibles', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  dramaId: integer('drama_id').notNull().unique(),
+  sourceMode: text('source_mode').notNull().default('idea'),
+  sourceText: text('source_text'),
+  logline: text('logline'),
+  genreTrack: text('genre_track'),
+  targetAudience: text('target_audience'),
+  episodeCount: integer('episode_count').notNull().default(10),
+  episodeDuration: integer('episode_duration').notNull().default(90),
+  paywallEpisode: integer('paywall_episode').default(10),
+  worldview: text('worldview'),
+  charactersJson: text('characters_json'),
+  scenesJson: text('scenes_json'),
+  propsJson: text('props_json'),
+  foreshadowingJson: text('foreshadowing_json'),
+  structureTemplate: text('structure_template'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+})
+
+export const dramaEpisodeBeats = sqliteTable('drama_episode_beats', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  dramaId: integer('drama_id').notNull(),
+  episodeNumber: integer('episode_number').notNull(),
+  episodeId: integer('episode_id'),
+  title: text('title').notNull(),
+  hook: text('hook'),
+  conflict: text('conflict'),
+  twist: text('twist'),
+  cliffhanger: text('cliffhanger'),
+  summary: text('summary'),
+  emotionScore: integer('emotion_score').notNull().default(60),
+  isPaywall: integer('is_paywall', { mode: 'boolean' }).notNull().default(false),
+  draftScript: text('draft_script'),
+  diagnosisJson: text('diagnosis_json'),
+  status: text('status').notNull().default('outline'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+})
+
+export const scriptTemplates = sqliteTable('script_templates', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id'),
+  name: text('name').notNull(),
+  genreTrack: text('genre_track').notNull(),
+  description: text('description'),
+  structureJson: text('structure_json').notNull(),
+  sourceExcerpt: text('source_excerpt'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+})

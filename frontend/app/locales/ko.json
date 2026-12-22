@@ -435,6 +435,7 @@
       "addEpisode": "화 추가"
     },
     "tabs": {
+      "writer": "대본 창작",
       "episodes": "에피소드 목록",
       "assets": "에셋 라이브러리"
     },
@@ -870,6 +871,10 @@
       "reextract": "{type} 재추출",
       "extractShort": "{type}",
       "reextractShort": "재{type}",
+      "batchAll": "전체 일괄 생성",
+      "batchAllShort": "일괄 생성",
+      "batchAllDone": "모든 캐릭터·장면·소품 이미지가 이미 생성되었습니다",
+      "batchAllStarted": "전체 일괄 생성을 시작했습니다 (캐릭터 {chars} · 장면 {scenes} · 소품 {props})",
       "batchChar": "캐릭터 일괄",
       "batchScene": "장면 일괄",
       "batchProp": "소품 일괄",

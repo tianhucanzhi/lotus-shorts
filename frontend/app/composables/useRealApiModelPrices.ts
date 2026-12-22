@@ -11,8 +11,17 @@ const CACHE_TTL_MS = 60_000
 const priceByKey = ref<Map<string, string>>(new Map())
 let loadPromise: Promise<void> | null = null
 let loadedAt = 0
+let lastAttemptAt = 0
 /** 已为「查无」触发过补拉的模型键，避免 computed 内死循环请求 */
 const missRefreshedKeys = new Set<string>()
+
+function mapsEqual(a: Map<string, string>, b: Map<string, string>): boolean {
+  if (a.size !== b.size) return false
+  for (const [k, v] of a) {
+    if (b.get(k) !== v) return false
+  }
+  return true
+}
 
 function normalizeKey(raw: string): string {
   return String(raw || '')
@@ -48,10 +57,12 @@ function lookupPrice(map: Map<string, string>, modelName: string): string {
 }
 
 async function fetchHallPrices(force = false): Promise<void> {
-  const fresh = priceByKey.value.size > 0 && Date.now() - loadedAt < CACHE_TTL_MS
-  if (!force && fresh) return
+  const nowTs = Date.now()
+  const fresh = priceByKey.value.size > 0 && nowTs - loadedAt < CACHE_TTL_MS
+  if (!force && (fresh || nowTs - lastAttemptAt < CACHE_TTL_MS)) return
   if (loadPromise) return loadPromise
 
+  lastAttemptAt = nowTs
   loadPromise = (async () => {
     try {
       const resp = await fetch(HALL_URL, {
@@ -79,9 +90,11 @@ async function fetchHallPrices(force = false): Promise<void> {
         remember(next, String(row?.name || ''), label)
       }
       if (next.size) {
-        priceByKey.value = next
         loadedAt = Date.now()
-        missRefreshedKeys.clear()
+        // 仅当价格表实际发生变化时才更新 ref，避免无意义重算 computed
+        if (!mapsEqual(priceByKey.value, next)) {
+          priceByKey.value = next
+        }
       }
     } catch {
       /* 拉价失败不影响选模型 */
@@ -100,11 +113,12 @@ export function priceLabelOfModel(modelName: string): string {
   if (label || !modelName) return label
 
   const key = normalizeKey(modelName)
-  // 表已有数据但缺这一条：多半是缓存早于大厅上新，补拉一次
-  if (map.size > 0 && key && !missRefreshedKeys.has(key)) {
+  const cooldownExpired = Date.now() - lastAttemptAt >= CACHE_TTL_MS
+  // 仅在超过冷却时间后才允许对缺失模型补拉一次，彻底杜绝 computed 死循环请求
+  if (map.size > 0 && key && !missRefreshedKeys.has(key) && cooldownExpired) {
     missRefreshedKeys.add(key)
     void fetchHallPrices(true)
-  } else if (map.size === 0) {
+  } else if (map.size === 0 && cooldownExpired) {
     void fetchHallPrices(false)
   }
   return ''

@@ -338,6 +338,67 @@ export const sqliteSchemaStatements = [
     updated_at TEXT NOT NULL
   )`,
 
+  // AI 编剧室：整剧故事圣经（1:1 绑定 dramas.id）
+  `CREATE TABLE IF NOT EXISTS drama_story_bibles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    drama_id INTEGER NOT NULL UNIQUE,
+    source_mode TEXT NOT NULL DEFAULT 'idea',
+    source_text TEXT,
+    logline TEXT,
+    genre_track TEXT,
+    target_audience TEXT,
+    episode_count INTEGER NOT NULL DEFAULT 10,
+    episode_duration INTEGER NOT NULL DEFAULT 90,
+    paywall_episode INTEGER DEFAULT 10,
+    worldview TEXT,
+    characters_json TEXT,
+    scenes_json TEXT,
+    props_json TEXT,
+    foreshadowing_json TEXT,
+    structure_template TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_drama_story_bibles_drama_id ON drama_story_bibles (drama_id)`,
+
+  // AI 编剧室：分集节拍板与编剧草稿（1:N 绑定 dramas.id）
+  `CREATE TABLE IF NOT EXISTS drama_episode_beats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    drama_id INTEGER NOT NULL,
+    episode_number INTEGER NOT NULL,
+    episode_id INTEGER,
+    title TEXT NOT NULL,
+    hook TEXT,
+    conflict TEXT,
+    twist TEXT,
+    cliffhanger TEXT,
+    summary TEXT,
+    emotion_score INTEGER NOT NULL DEFAULT 60,
+    is_paywall INTEGER NOT NULL DEFAULT 0,
+    draft_script TEXT,
+    diagnosis_json TEXT,
+    status TEXT NOT NULL DEFAULT 'outline',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_drama_episode_beats_drama_id ON drama_episode_beats (drama_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_drama_episode_beats_ep_num ON drama_episode_beats (drama_id, episode_number)`,
+
+  // AI 编剧室：爆款拉片与短剧结构模板库
+  `CREATE TABLE IF NOT EXISTS script_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    name TEXT NOT NULL,
+    genre_track TEXT NOT NULL,
+    description TEXT,
+    structure_json TEXT NOT NULL,
+    source_excerpt TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_script_templates_user_id ON script_templates (user_id)`,
+
   // 剧本/分镜历史快照（AI 改写、重拆分镜、回滚前自动备份）
   `CREATE TABLE IF NOT EXISTS episode_snapshots (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -611,5 +672,210 @@ export function initSqliteSchema(sqlite: Database.Database) {
   for (const [value, prompt] of Object.entries(REMOVED_SEED_PROMPTS)) {
     const res = removeSeed.run(value, prompt)
     if (res.changes > 0) console.log(`🗑️ 风格预设「${value}」已下架`)
+  }
+  seedBuiltinScriptTemplates(sqlite)
+}
+
+const BUILTIN_SCRIPT_TEMPLATES = [
+  {
+    name: '重生复仇 · 黄金十集爆发流',
+    genreTrack: '重生逆袭',
+    description: '开篇3秒极致屈辱/惨死重生，前3集快速立威打脸，第10集身份/证据彻底掀桌卡付费点。',
+    structure: {
+      hookFormula: '前3秒直接切入生死危局或极度屈辱现场，台词一句点破前世今生反差',
+      pacingCurve: 'EP1-2极速立威 → EP3-5智斗设局 → EP6-8反派反扑危机 → EP9-10真相引爆付费卡点',
+      cliffhangerStyle: '强反转定格：主角亮出底牌瞬间、或反派惊恐失声的半句话截断',
+      dialogueStyle: '短句强情绪，每句不超过18字，善用反问与冷笑反差',
+    },
+  },
+  {
+    name: '隐世大佬 · 装猪吃虎打脸流',
+    genreTrack: '都市爽剧',
+    description: '主角低调隐忍遭势利眼轻视，每次危急关头逐层揭露马甲，层层递进爽感拉满。',
+    structure: {
+      hookFormula: '势利亲戚/反派当众羞辱，主角不动声色，镜头给到隐藏信物或神秘来电',
+      pacingCurve: '小打脸(EP1-3) → 行业大佬下跪(EP4-6) → 幕后BOSS登场(EP7-9) → 终极马甲半揭晓(EP10)',
+      cliffhangerStyle: '大人物突然推门下跪喊“尊上/先生”，全场震惊定格',
+      dialogueStyle: '反派嚣张浮夸，主角惜字如金、一针见血',
+    },
+  },
+  {
+    name: '先婚后爱 · 极限拉扯甜虐流',
+    genreTrack: '霸总甜宠',
+    description: '契约婚姻+误会拉扯，高甜壁咚与醋意名场面高频交替，兼顾情绪价值与情感悬念。',
+    structure: {
+      hookFormula: '民政局/婚礼现场突发变故，临时闪婚高冷神秘对象，第一句台词定契约规则',
+      pacingCurve: '欢喜冤家同居(EP1-3) → 护短打脸绿茶(EP4-6) → 动心试探(EP7-8) → 身份误会/白月光危机(EP9-10)',
+      cliffhangerStyle: '暧昧极限靠近被打断，或藏在抽屉里的旧照片/秘密曝光',
+      dialogueStyle: '推拉感强、嘴硬心软，多用潜台词和眼神动作描写',
+    },
+  },
+  {
+    name: '古风权谋 · 替嫁/庶女逆袭流',
+    genreTrack: '古风权谋',
+    description: '深宅大院步步惊心，女主清醒毒舌、借力打力，兼具视觉美学与高智商爽感。',
+    structure: {
+      hookFormula: '大婚夜/祠堂受罚开局，反手识破毒计反将一军',
+      pacingCurve: '立稳脚跟(EP1-3) → 掌家查账反杀(EP4-6) → 朝堂暗流牵连(EP7-9) → 宫宴惊天反转(EP10)',
+      cliffhangerStyle: '圣旨突降或密信落入敌手，主角冷眼微笑“好戏才刚开始”',
+      dialogueStyle: '半古风通俗化，有韵味但不晦涩，金句铿锵有力',
+    },
+  },
+  {
+    name: '高能悬疑 · 密室/循环解谜流',
+    genreTrack: '都市悬疑',
+    description: '强信息密度+每集抛出一个新线索并推翻上一集假设，极适合高完播率留存。',
+    structure: {
+      hookFormula: '离奇现场/神秘倒计时/诡异电话直接切入，制造强好奇心缺口',
+      pacingCurve: '发现异常(EP1-2) → 首个嫌疑人翻车(EP3-5) → 规则升级/内鬼浮现(EP6-8) → 真凶身份惊天反转(EP9-10)',
+      cliffhangerStyle: '监控画面最后1秒闪过熟悉身影，或受害者突然睁眼',
+      dialogueStyle: '紧凑克制、充满信息量，用动作和细节线索替代大段解释',
+    },
+  },
+  {
+    name: 'AI 漫剧 · 异能觉醒热血燃流',
+    genreTrack: 'AI漫剧',
+    description: '专为 AI 视觉表现优化，强调高燃视觉奇观、清晰单人/双人特写构图与极速升级节奏。',
+    structure: {
+      hookFormula: '末世/异界危机爆发，废柴主角觉醒SSS级禁忌异能，视觉特效瞬间拉满',
+      pacingCurve: '觉醒初战(EP1-2) → 秘境夺宝升级(EP3-5) → 强敌围剿绝境反杀(EP6-8) → 终极BOSS降临(EP9-10)',
+      cliffhangerStyle: '主角瞳孔变色/武器形态进化，能量光柱冲天而起定格',
+      dialogueStyle: '中二燃感+简洁战吼，画面动作极度可视化，利于AI直接出分镜',
+    },
+  },
+  {
+    name: '穿越大男主 · 降维打击科技兴国流',
+    genreTrack: '穿越大男主',
+    description: '现代特种兵/工程师携带热武器或硬核知识穿回古代乱世，冷兵器时代降维碾压、收编铁军。',
+    structure: {
+      hookFormula: '开局落地乱世死局（屠村/抄家/边关破城），主角掏出跨时代底牌一击逆转',
+      pacingCurve: '绝境立威(EP1-2) → 亮出黑科技震惊古人(EP3-5) → 招兵买马打脸权贵(EP6-8) → 大军压境反杀付费卡点(EP9-10)',
+      cliffhangerStyle: '敌军万骑压境，主角冷笑按下引爆器/架起现代重火力定格',
+      dialogueStyle: '硬核干脆、古今思维反差拉满，善用视觉冲击替代长篇科普',
+    },
+  },
+  {
+    name: '仙侠玄幻 · 退婚废柴逆天证道流',
+    genreTrack: '仙侠玄幻',
+    description: '开局灵根被夺/当众退婚，觉醒上古剑骨或禁忌神瞳，宗门大比一路碾压横扫天骄。',
+    structure: {
+      hookFormula: '宗门大殿当众退婚羞辱，主角立下三年之约，体内沉睡神物瞬间苏醒',
+      pacingCurve: '破境反杀欺辱者(EP1-3) → 秘境斩妖夺机缘(EP4-6) → 宗门大比震惊长老(EP7-8) → 昔日未婚妻悔恨+强敌降临(EP9-10)',
+      cliffhangerStyle: '剑意冲霄撕裂苍穹，古宗老祖破关而出惊呼“禁忌体质”',
+      dialogueStyle: '铿锵霸气、金句燃感强，招式画面清晰易出 AI 特效图',
+    },
+  },
+  {
+    name: '宫斗宅斗 · 主母掌家手撕白莲流',
+    genreTrack: '宫斗宅斗',
+    description: '嫡女/主母清醒不恋爱脑，专治绿茶小妾与偏心婆母，账本证据甩脸、步步夺权。',
+    structure: {
+      hookFormula: '开局婆母逼交嫁妆/小妾装病栽赃，女主不哭不闹直接反手甩出铁证',
+      pacingCurve: '立规矩夺掌家权(EP1-3) → 揭穿假孕/克扣银两(EP4-6) → 借外祖/皇室势力反压(EP7-8) → 和离掀桌/渣男追妻火葬场(EP9-10)',
+      cliffhangerStyle: '女主淡定喝茶亮出休书/御赐金牌，全场跪地失色',
+      dialogueStyle: '字字珠玑、笑里藏刀，礼法压人爽感十足',
+    },
+  },
+  {
+    name: '末世求生 · 重生囤货安全屋流',
+    genreTrack: '末世求生',
+    description: '极寒/丧尸末世前重生，觉醒无限空间狂囤百亿物资，打造堡垒看白眼狼邻居雪地跪求。',
+    structure: {
+      hookFormula: '前世被亲戚邻居分食冻死，睁眼回到末世前7天，银行卡百亿到账',
+      pacingCurve: '疯狂囤货改堡垒(EP1-2) → 极寒降临反派嚣张(EP3-4) → 屋内火锅红酒屋外冰天雪地对比打脸(EP5-7) → 暴徒强攻安全屋反杀(EP8-10)',
+      cliffhangerStyle: '监控里暴徒砸门，主角慢悠悠启动电网/机枪防线定格',
+      dialogueStyle: '极度反差感，物资细节可视化强，情绪宣泄直接',
+    },
+  },
+  {
+    name: '科幻机甲 · 废星少年星际争霸流',
+    genreTrack: '科幻机甲',
+    description: '赛博/星际废土开局，捡到失落古文明核心打造神级机甲，单挑财阀舰队。',
+    structure: {
+      hookFormula: '废品回收站里残破机甲突然睁眼认主，财阀追兵已封锁整条街区',
+      pacingCurve: '初驾机甲突围(EP1-2) → 地下机甲擂台连胜(EP3-5) → 揭露财阀黑幕遭通缉(EP6-8) → 轨道空降神级形态迎战舰队(EP9-10)',
+      cliffhangerStyle: '全息警报拉响，巨型机甲展开光翼冲破大气层定格',
+      dialogueStyle: '冷峻科技感+热血宣言，强视觉镜头调度',
+    },
+  },
+  {
+    name: '年代家庭 · 八零下岗逆袭致富流',
+    genreTrack: '年代家庭',
+    description: '80/90年代改制浪潮，受气主妇/下岗工人靠超前眼光摆摊建厂，打脸势利婆家。',
+    structure: {
+      hookFormula: '腊月大雪天被恶婆婆赶出家门，主角怀揣仅剩五十块钱立誓翻身',
+      pacingCurve: '第一桶金惊艳全街(EP1-3) → 极品亲戚眼红使绊被反杀(EP4-6) → 拿下国营大单建厂(EP7-8) → 昔日嫌弃她的全家上门求收留(EP9-10)',
+      cliffhangerStyle: '主角开着桑塔纳回村，手拿万元存折让恶婆婆当众哑口无言',
+      dialogueStyle: '烟火气足、接地气、极易引发中老年与下沉市场共鸣',
+    },
+  },
+  {
+    name: '战神归来 · 护女/护妻雷霆清算流',
+    genreTrack: '战神归来',
+    description: '镇国统帅隐姓埋名归乡，却见女儿/爱妻受尽欺凌，一通电话十万将士压境清算。',
+    structure: {
+      hookFormula: '雨夜女儿被恶霸踩碎救命药，父亲捡起染血的五星勋章拨通绝密红机',
+      pacingCurve: '单手镇压小恶霸(EP1-2) → 幕后豪门叫嚣动用黑白两道(EP3-5) → 军车封城大人物战栗跪拜(EP6-8) → 揪出当年害家真凶终极审判(EP9-10)',
+      cliffhangerStyle: '直升机轰鸣降落，全城大屏亮出统帅令，反派瘫软在地',
+      dialogueStyle: '铁血威严、句句千钧，极强压迫感与护短爽点',
+    },
+  },
+  {
+    name: '职场商战 · 实习生掀翻黑心资本流',
+    genreTrack: '职场商战',
+    description: '背锅被裁的底层打工人实为顶级收购方幕后操盘手，反手做空黑心上司与无良公司。',
+    structure: {
+      hookFormula: '庆功宴上总监抢功并当众羞辱开除主角，主角平静签字转身接听百亿并购电话',
+      pacingCurve: '隐忍离场埋雷(EP1-2) → 竞标会神级方案打脸前司(EP3-5) → 资本围剿前总监跪求放过(EP6-8) → 董事会大门推开主角坐上董事长位(EP9-10)',
+      cliffhangerStyle: '主角把辞退通知书拍回前老板桌上：“现在，轮到你收拾东西了”',
+      dialogueStyle: '犀利克制、现代职场金句密集，强代入感',
+    },
+  },
+  {
+    name: '萌宝神医 · 天才奶娃助攻认亲流',
+    genreTrack: '萌宝神医',
+    description: '神医女主携高智商萌宝归国，萌宝神助攻智斗绿茶反派，揭开豪门生父秘密。',
+    structure: {
+      hookFormula: '机场萌宝一眼撞上冷面首富，奶声奶气一句话戳破反派假孕阴谋',
+      pacingCurve: '神医妙手救豪门老爷子(EP1-3) → 萌宝整蛊绿茶名场面(EP4-6) → DNA报告暗中被调包危机(EP7-8) → 宴会厅大屏曝光真相一家认亲(EP9-10)',
+      cliffhangerStyle: '萌宝举起黑客平板把反派丑闻投上全场大屏，冷面首富红了眼眶',
+      dialogueStyle: '反差萌+甜爽交织，萌宝金句频出极具传播力',
+    },
+  },
+  {
+    name: '校园青春 · 学霸重生护花逆袭流',
+    genreTrack: '校园青春',
+    description: '重回高考前夕，弥补青春遗憾，用满级心智横扫考场、智斗校园恶霸并守护白月光。',
+    structure: {
+      hookFormula: '班主任当众嘲讽吊车尾没救了，重生主角随手解出竞赛压轴题惊呆全班',
+      pacingCurve: '月考黑马打脸势利眼(EP1-3) → 提前化解校花家庭危机(EP4-6) → 省级竞赛夺冠+校园暗流(EP7-8) → 毕业晚会高甜告白与未来反转(EP9-10)',
+      cliffhangerStyle: '成绩榜单第一名赫然出现主角名字，昔日嘲讽者彻底失态',
+      dialogueStyle: '清爽少年感+轻喜剧反差，情感细腻有代入感',
+    },
+  },
+  {
+    name: '出海爆款 · 狼人/豪门复仇强冲突流',
+    genreTrack: '都市爽剧',
+    description: '专为 TikTok / ReelShort 海外短剧节奏设计：每 45 秒一次强冲突，直给情感与极致身份反转。',
+    structure: {
+      hookFormula: '前3秒直接爆发背叛/驱逐/退婚现场，冲突零铺垫直给观众情绪暴击',
+      pacingCurve: '极致受辱被逐(EP1-2) → 神秘顶级盟友/Alpha伸手相助(EP3-5) → 华丽蜕变重返名流晚宴(EP6-8) → 当众揭穿骗局让背叛者身败名裂(EP9-10)',
+      cliffhangerStyle: '镜头猛推主角眼神特写或神秘大人物当众单膝行礼截断',
+      dialogueStyle: '极简短句、情绪外放直白，极易翻译为英/日/韩等多语种出海',
+    },
+  },
+]
+
+function seedBuiltinScriptTemplates(sqlite: Database.Database) {
+  const existing = sqlite.prepare(`SELECT name FROM script_templates WHERE user_id IS NULL`).all() as { name: string }[]
+  const existingNames = new Set(existing.map(r => r.name))
+  const insert = sqlite.prepare(`
+    INSERT INTO script_templates (user_id, name, genre_track, description, structure_json, source_excerpt, created_at, updated_at)
+    VALUES (NULL, ?, ?, ?, ?, NULL, ?, ?)
+  `)
+  const ts = new Date().toISOString()
+  for (const tpl of BUILTIN_SCRIPT_TEMPLATES) {
+    if (existingNames.has(tpl.name)) continue
+    insert.run(tpl.name, tpl.genreTrack, tpl.description, JSON.stringify(tpl.structure), ts, ts)
   }
 }

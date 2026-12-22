@@ -260,6 +260,15 @@
                 <History :size="11" />
                 {{ t('components.snapshot.entryScript') }}
               </button>
+              <button
+                v-if="scriptContent"
+                type="button"
+                :class="['btn btn-sm', { 'btn-primary': showEpDoctor }]"
+                @click="showEpDoctor = !showEpDoctor"
+              >
+                <Stethoscope :size="11" />
+                <span>AI 剧本医生</span>
+              </button>
               <button v-if="rawContent" class="btn btn-sm" @click="skipRewrite">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/><path d="M13 18l6-6-6-6"/></svg>
                 {{ t('episode.script.skipRewrite') }}
@@ -304,7 +313,36 @@
             <div class="loading-text">{{ t('episode.script.rewriting') }}</div>
           </div>
           <template v-else>
-            <textarea class="fill-textarea" v-model="localScript" :placeholder="t('episode.script.scriptPlaceholder')" />
+            <InlineDiffPopover
+              v-if="epSelectedScript"
+              :drama-id="dramaId"
+              :selected-text="epSelectedScript"
+              :full-script="localScript"
+              :model="chatModelOverride()"
+              :config-id="chatConfigId()"
+              @accept="applyEpInlineReplace"
+              @clear="clearEpScriptSelection"
+            />
+            <div :class="['ep-script-workspace', { 'has-doctor': showEpDoctor }]">
+              <textarea
+                ref="epScriptTextareaEl"
+                class="fill-textarea"
+                v-model="localScript"
+                :placeholder="t('episode.script.scriptPlaceholder')"
+                @mouseup="captureEpScriptSelection"
+                @keyup="captureEpScriptSelection"
+              />
+              <aside v-if="showEpDoctor" class="ep-doctor-drawer">
+                <ScriptDoctorPanel
+                  :drama-id="dramaId"
+                  :episode-number="episodeNumber"
+                  :script="localScript"
+                  :model="chatModelOverride()"
+                  :config-id="chatConfigId()"
+                  @apply-replacement="applyEpDoctorReplacement"
+                />
+              </aside>
+            </div>
             <div v-if="scriptLen" class="step-next-bar">
               <p class="step-next-hint">{{ t('episode.script.rewriteNextHint') }}</p>
               <button type="button" class="btn btn-primary" @click="goRewriteNext">
@@ -351,6 +389,11 @@
                   <span class="asset-btn-text-short">{{ (et.key === 'characters' ? chars.length : et.key === 'scenes' ? scenes.length : propItems.length) ? t('episode.prod.reextractShort', { type: et.label }) : t('episode.prod.extractShort', { type: et.label }) }}</span>
                 </button>
                 <span class="asset-bar-divider" />
+                <button class="btn btn-sm btn-primary asset-btn-batch-all" @click="batchAllAssetImages">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <span class="asset-btn-text-full">{{ t('episode.prod.batchAll') }}<template v-if="pendingAssetBatchCount"> ({{ pendingAssetBatchCount }})</template></span>
+                  <span class="asset-btn-text-short">{{ t('episode.prod.batchAllShort') }}</span>
+                </button>
                 <button class="btn btn-sm asset-btn-batch" @click="batchCharImages">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                   <span class="asset-btn-text-full">{{ t('episode.prod.batchChar') }}</span>
@@ -365,6 +408,11 @@
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                   <span class="asset-btn-text-full">{{ t('episode.prod.batchProp') }}</span>
                   <span class="asset-btn-text-short">{{ t('episode.prod.batchPropShort') }}</span>
+                </button>
+                <span v-if="assetTotalCount > 0" class="asset-bar-divider" />
+                <button v-if="assetTotalCount > 0" type="button" class="btn btn-primary btn-sm" @click="goAssetsNext">
+                  {{ t('episode.prod.nextVideos') }}
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/><path d="M13 18l6-6-6-6"/></svg>
                 </button>
               </div>
             </div>
@@ -643,6 +691,10 @@
                 <button class="btn btn-sm" :disabled="!sbs.length" @click="batchVideos">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
                   {{ videoSelectMode && selectedVideoSbIds.length ? t('episode.vid.batchSelected', { n: selectedVideoSbIds.length }) : t('episode.vid.batchVideos') }}
+                </button>
+                <button v-if="sbs.length" type="button" class="btn btn-primary btn-sm" @click="goVideosNext">
+                  {{ t('episode.prod.nextExport') }}
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/><path d="M13 18l6-6-6-6"/></svg>
                 </button>
               </div>
             </div>
@@ -2024,7 +2076,7 @@ import { toast } from 'vue-sonner'
 import { useI18n } from 'vue-i18n'
 import {
   Users, FileText, FolderKanban, Clapperboard, Download, Loader2,
-  Plus, X, ListTodo, CircleHelp, Wallet, History,
+  Plus, X, ListTodo, CircleHelp, Wallet, History, Stethoscope,
 } from 'lucide-vue-next'
 import { api, dramaAPI, episodeAPI, storyboardAPI, characterAPI, sceneAPI, propAPI, taskAPI, mergeAPI, aiConfigAPI, uploadAPI } from '~/composables/useApi'
 import { startTour, autoTour } from '~/composables/useTour'
@@ -2034,7 +2086,47 @@ import { useRealApiModelPrices } from '~/composables/useRealApiModelPrices'
 import { toastError, mapError, classifyError, MODERATION_RE } from '~/composables/useToast'
 import LocaleSwitcher from '~/components/LocaleSwitcher.vue'
 import EpisodeSnapshotModal from '~/components/EpisodeSnapshotModal.vue'
+import InlineDiffPopover from '~/components/writer/InlineDiffPopover.vue'
+import ScriptDoctorPanel from '~/components/writer/ScriptDoctorPanel.vue'
 import brandLogo from '~/assets/brand-logo.png'
+
+const showEpDoctor = ref(false)
+const epScriptTextareaEl = ref(null)
+const epSelectedScript = ref('')
+const epSelRange = ref({ start: 0, end: 0 })
+
+function captureEpScriptSelection() {
+  const el = epScriptTextareaEl.value
+  if (!el) return
+  const s = el.selectionStart
+  const e = el.selectionEnd
+  if (e > s && localScript.value.slice(s, e).trim().length >= 2) {
+    epSelRange.value = { start: s, end: e }
+    epSelectedScript.value = localScript.value.slice(s, e)
+  } else {
+    clearEpScriptSelection()
+  }
+}
+function clearEpScriptSelection() {
+  epSelectedScript.value = ''
+  epSelRange.value = { start: 0, end: 0 }
+}
+function applyEpInlineReplace(newText) {
+  const { start, end } = epSelRange.value
+  localScript.value = `${localScript.value.slice(0, start)}${newText}${localScript.value.slice(end)}`
+  clearEpScriptSelection()
+  toast.success('已采纳 AI 划词精修')
+}
+function applyEpDoctorReplacement(payload) {
+  if (!payload?.replacement) return
+  if (payload.quote && localScript.value.includes(payload.quote)) {
+    localScript.value = localScript.value.replace(payload.quote, payload.replacement)
+    toast.success('已精准替换剧本片段')
+  } else {
+    localScript.value = `${localScript.value.trim()}\n\n${payload.replacement}`
+    toast.success('已将优化片段追加到文末')
+  }
+}
 
 const showBrandImage = ref(true)
 
@@ -4896,6 +4988,86 @@ async function batchPropImages() {
   toast.success(t('episode.image.batchGeneratingProp'))
   watchAssetImageResult('prop', ids, 36)
 }
+const pendingAssetBatchCount = computed(() => {
+  const c = visualChars.value.filter(x => !(x.image_url || x.imageUrl)).length
+  const s = scenes.value.filter(x => !(x.image_url || x.imageUrl)).length
+  const p = propItems.value.filter(x => !(x.image_url || x.imageUrl)).length
+  return c + s + p
+})
+async function batchAllAssetImages() {
+  const charIds = visualChars.value.filter(c => !(c.image_url || c.imageUrl)).map(c => c.id)
+  const sceneIds = scenes.value.filter(s => !(s.image_url || s.imageUrl)).map(s => s.id)
+  const propIds = propItems.value.filter(p => !(p.image_url || p.imageUrl)).map(p => p.id)
+  const total = charIds.length + sceneIds.length + propIds.length
+  if (!total) {
+    toast.info(t('episode.prod.batchAllDone'))
+    return
+  }
+  if (!(await ensureRealApiImageBatchBudget(total))) return
+
+  const model = bareModelName(imageModel.value) || undefined
+  const imgCfgId = ownerConfigId(imageModelOptions.value, imageModel.value)
+  const txtModel = chatModelOverride()
+  const txtCfgId = chatConfigId()
+
+  if (charIds.length) {
+    for (const id of charIds) {
+      const prevTaskId = latestImageTask('character', id)?.id || 0
+      markImagePending('character', id, prevTaskId + 1)
+    }
+    characterAPI.batchImages(charIds, epId.value, model, imgCfgId, txtModel, txtCfgId).then(async () => {
+      await refresh()
+      watchAssetImageResult('character', charIds, 36)
+    }).catch(e => {
+      for (const id of charIds) clearPendingAssetImage('character', id)
+      toastError(e)
+    })
+  }
+
+  if (sceneIds.length) {
+    for (const id of sceneIds) {
+      const prevTaskId = latestImageTask('scene', id)?.id || 0
+      markImagePending('scene', id, prevTaskId + 1)
+    }
+    sceneIds.forEach(id => {
+      sceneAPI.generateImage(id, epId.value, model, imgCfgId, txtModel, txtCfgId)
+        .then((res) => {
+          if (res?.image_generation_id) markImagePending('scene', id, res.image_generation_id)
+          return refresh()
+        })
+        .catch((e) => {
+          clearPendingAssetImage('scene', id)
+          toastError(e)
+        })
+    })
+    watchAssetImageResult('scene', sceneIds, 36)
+  }
+
+  if (propIds.length) {
+    for (const id of propIds) {
+      const prevTaskId = latestImageTask('prop', id)?.id || 0
+      markImagePending('prop', id, prevTaskId + 1)
+    }
+    propIds.forEach(id => {
+      propAPI.generateImage(id, epId.value, model, imgCfgId, txtModel, txtCfgId)
+        .then((res) => {
+          if (res?.image_generation_id) markImagePending('prop', id, res.image_generation_id)
+          return refresh()
+        })
+        .catch((e) => {
+          clearPendingAssetImage('prop', id)
+          toastError(e)
+        })
+    })
+    watchAssetImageResult('prop', propIds, 36)
+  }
+
+  toast.success(t('episode.prod.batchAllStarted', {
+    chars: charIds.length,
+    scenes: sceneIds.length,
+    props: propIds.length,
+  }))
+}
 function getVideoUrl(s) { return s?.video_url || s?.videoUrl || s?.composed_video_url || s?.composedVideoUrl || null }
 function hasVid(s) { return !!getVideoUrl(s) }
 
@@ -5662,6 +5834,26 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   padding: 0 9px;
   font-size: 10.5px;
   white-space: nowrap;
+}
+
+.ep-script-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+}
+.ep-script-workspace .fill-textarea {
+  flex: 1;
+  min-width: 0;
+}
+.ep-doctor-drawer {
+  width: 320px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
 }
 
 .studio-body {

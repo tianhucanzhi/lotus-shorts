@@ -435,6 +435,7 @@
       "addEpisode": "話を追加"
     },
     "tabs": {
+      "writer": "脚本制作",
       "episodes": "エピソード一覧",
       "assets": "素材ライブラリ"
     },
@@ -875,6 +876,10 @@
       "reextract": "{type}を再抽出",
       "extractShort": "{type}",
       "reextractShort": "再{type}",
+      "batchAll": "すべて一括生成",
+      "batchAllShort": "一括生成",
+      "batchAllDone": "すべてのキャラクター・シーン・小道具画像は生成済みです",
+      "batchAllStarted": "一括生成を開始しました（キャラ {chars}・シーン {scenes}・小道具 {props}）",
       "batchChar": "キャラクター一括",
       "batchScene": "シーン一括",
       "batchProp": "小道具一括",
