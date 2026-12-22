@@ -19,8 +19,10 @@ export type SampleDef = {
 
 export const SAMPLE_DRAMAS: SampleDef[] = [
   { key: 'yipin-buyi', title: '一品布衣', envVar: 'SAMPLE_DRAMA_ID' },
-  { key: 'linghuan-ji', title: '灵环纪', envVar: 'SAMPLE_DRAMA_ID_LINGHUAN' },
   { key: 'yuci-shaxu', title: '御赐傻婿', envVar: 'SAMPLE_DRAMA_ID_YUCI' },
+  { key: 'chixie-rusong', title: '持械入宋', envVar: 'SAMPLE_DRAMA_ID_CHIXIE' },
+  { key: 'mori-fangzhou', title: '末日方舟：基因重启', envVar: 'SAMPLE_DRAMA_ID_MORI' },
+  { key: 'jianpo-cangqiong', title: '剑破苍穹', envVar: 'SAMPLE_DRAMA_ID_JIANPO' },
 ]
 
 /** @deprecated 兼容旧引用：默认取第一部示例 */
