@@ -19,8 +19,10 @@
           {{ t('episode.topbar.back') }}
         </button>
         <div class="studio-identity">
-          <h1 class="studio-title">{{ drama.title }}</h1>
-          <span class="studio-episode-chip">{{ t('episode.topbar.episodeN', { n: episodeNumber }) }}</span>
+          <div class="studio-title-row">
+            <h1 class="studio-title" :title="drama.title">{{ drama.title }}</h1>
+            <span class="studio-episode-chip">{{ t('episode.topbar.episodeN', { n: episodeNumber }) }}</span>
+          </div>
           <div class="studio-meta-row">
             <span class="studio-meta-pill">{{ currentSubStageLabel }}</span>
             <span class="studio-meta-pill is-progress">{{ pipelineProgress }}/{{ pipelineTotal }}</span>
@@ -5476,6 +5478,7 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   box-shadow: none;
   backdrop-filter: none;
   background: transparent;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -5549,15 +5552,18 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   height: 26px;
   border-radius: var(--radius-pill);
   white-space: nowrap;
+  flex-shrink: 0;
   font-size: 11px;
 }
 
 .studio-identity {
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 .studio-overline {
   display: none;
@@ -5572,19 +5578,24 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .studio-title {
   font-size: 13px;
-  line-height: 1;
+  line-height: 1.2;
   letter-spacing: -0.04em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .studio-episode-chip {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   height: 18px;
   padding: 0 8px;
   border-radius: var(--radius-pill);
@@ -5592,6 +5603,7 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   color: var(--accent-text);
   font-size: 9px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .studio-meta-row {
@@ -5599,6 +5611,7 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   align-items: center;
   gap: 4px;
   flex-wrap: nowrap;
+  flex-shrink: 0;
   min-width: 0;
 }
 
@@ -5634,12 +5647,15 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .studio-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 .studio-topbar .btn {
   height: 26px;
@@ -6690,10 +6706,14 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
 .studio-model-picks {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-right: 12px;
-  padding-right: 12px;
+  gap: 10px;
+  margin-right: 6px;
+  padding-right: 10px;
   border-right: 1px solid var(--border);
+  min-width: 0;
+}
+.studio-model-picks :deep(.model-select-picker) {
+  max-width: 185px;
 }
 .asset-final-prompt {
   display: flex;
@@ -8512,6 +8532,58 @@ button.video-task-metric.on { box-shadow: 0 0 0 2px var(--accent); }
 /* Shared */
 .dim { color: var(--text-3); }
 
+/* 笔记本 / 中等桌面屏幕（1280~1600px，含 1080p 125%/150% 缩放）：顶栏双行 Grid，避免标题与集数徽章被挤压错位 */
+@media (max-width: 1600px) {
+  .studio-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main actions"
+      "models models";
+    align-items: center;
+    gap: 6px 12px;
+    padding: 6px 10px;
+  }
+
+  .studio-topbar-main {
+    grid-area: main;
+    min-width: 0;
+  }
+
+  .studio-topbar-side {
+    display: contents;
+  }
+
+  .studio-actions {
+    grid-area: actions;
+    flex-shrink: 0;
+    justify-self: end;
+  }
+
+  .studio-model-picks {
+    grid-area: models;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 10px;
+    margin-right: 0;
+    padding-right: 0;
+    border-right: 0;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    min-width: 0;
+  }
+
+  .studio-model-picks :deep(.model-select) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .studio-model-picks :deep(.model-select-picker) {
+    max-width: 220px;
+  }
+}
+
 @media (max-width: 1080px) {
   .studio-body {
     grid-template-columns: 1fr;
@@ -8832,26 +8904,31 @@ button.video-task-metric.on { box-shadow: 0 0 0 2px var(--accent); }
     gap: 8px;
   }
 
-  .studio-topbar-main {
-    align-items: flex-start;
+  .studio-meta-inline {
+    display: none;
   }
 
-  .studio-topbar {
-    flex-direction: column;
-    align-items: stretch;
+  .studio-model-picks {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
   }
 
-  .studio-topbar-side {
-    justify-content: space-between;
+  .studio-model-picks :deep(.model-select) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .studio-model-picks :deep(.model-select-picker) {
+    max-width: none;
   }
 
   .sidebar {
     max-height: 340px;
   }
 
-  .studio-topbar-side,
   .studio-actions {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   .toolbar-right,
@@ -9017,6 +9094,10 @@ button.video-task-metric.on { box-shadow: 0 0 0 2px var(--accent); }
     flex-wrap: nowrap;
     min-width: 0;
   }
+  .studio-title-row {
+    flex: 1;
+    min-width: 0;
+  }
   .studio-title {
     flex: 1;
     min-width: 0;
@@ -9035,6 +9116,7 @@ button.video-task-metric.on { box-shadow: 0 0 0 2px var(--accent); }
     margin: 0;
     padding: 0;
     border-right: 0;
+    border-top: 0;
     overflow: visible;
     width: 100%;
   }

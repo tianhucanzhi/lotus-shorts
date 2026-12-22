@@ -78,6 +78,7 @@ function onPick(value) {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-3);
+  white-space: nowrap;
 }
 .model-select-picker {
   min-width: 0;
