@@ -8,6 +8,14 @@ import { toSnakeCaseArray, toSnakeCase } from '../utils/transform.js'
 import { getActiveConfigId } from '../services/ai.js'
 import { EXTRACT_TARGETS, getExtractionStatus, startExtraction, type ExtractTarget } from '../services/extraction.js'
 import { getVideoPromptBatchStatus, startVideoPromptBatch } from '../services/video-prompts.js'
+import {
+  captureScriptSnapshot,
+  captureStoryboardsSnapshot,
+  getScriptSnapshotContent,
+  listEpisodeSnapshots,
+  restoreEpisodeSnapshot,
+  type SnapshotType,
+} from '../services/snapshots.js'
 
 const app = new Hono<{ Variables: AuthVariables }>()
 
@@ -328,6 +336,56 @@ app.get('/:id/pipeline-status', async (c) => {
       merge_episode: { status: latestMerge?.status === 'completed' ? 'done' : (latestMerge ? latestMerge.status : 'pending'), merged_url: latestMerge?.mergedUrl },
     },
   })
+})
+
+function parseSnapshotType(raw: unknown): SnapshotType | undefined {
+  return raw === 'script' || raw === 'storyboards' ? raw : undefined
+}
+
+// GET /episodes/:id/snapshots?type=script|storyboards — 历史快照列表
+app.get('/:id/snapshots', async (c) => {
+  const episodeId = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, episodeId)
+  if (denied) return denied
+  return success(c, await listEpisodeSnapshots(episodeId, parseSnapshotType(c.req.query('type'))))
+})
+
+// GET /episodes/:id/snapshots/:snapshotId/content — 剧本快照全文预览
+app.get('/:id/snapshots/:snapshotId/content', async (c) => {
+  const episodeId = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, episodeId)
+  if (denied) return denied
+  const content = await getScriptSnapshotContent(episodeId, Number(c.req.param('snapshotId')))
+  if (content == null) return notFound(c, '剧本快照不存在')
+  return success(c, { content })
+})
+
+// POST /episodes/:id/snapshots — 手动保存当前状态（body: { type, label? }）
+app.post('/:id/snapshots', async (c) => {
+  const episodeId = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, episodeId)
+  if (denied) return denied
+  const body = await c.req.json().catch(() => ({}))
+  const type = parseSnapshotType(body?.type) || 'script'
+  const label = String(body?.label || '').trim().slice(0, 50) || '手动备份'
+  const id = type === 'storyboards'
+    ? await captureStoryboardsSnapshot(episodeId, label)
+    : await captureScriptSnapshot(episodeId, label)
+  if (!id) return badRequest(c, type === 'storyboards' ? '当前没有分镜可备份' : '当前剧本为空，无需备份')
+  return success(c, { id, snapshot_type: type })
+})
+
+// POST /episodes/:id/snapshots/:snapshotId/restore — 回滚到指定快照（回滚前自动备份当前状态）
+app.post('/:id/snapshots/:snapshotId/restore', async (c) => {
+  const episodeId = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, episodeId)
+  if (denied) return denied
+  try {
+    const res = await restoreEpisodeSnapshot(episodeId, Number(c.req.param('snapshotId')))
+    return success(c, { restored: true, snapshot_type: res.snapshotType })
+  } catch (err: any) {
+    return badRequest(c, err.message || '回滚失败')
+  }
 })
 
 export default app

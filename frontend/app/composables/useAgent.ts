@@ -20,6 +20,15 @@ export function useAgent() {
         config_id: configId || undefined,
       })
       toast.success(i18n.global.t('composables.agent.done'))
+      const replaced = (data?.toolResults || [])
+        .flatMap((r: any) => r?.result?.banned_words_replaced || [])
+        .map((r: any) => `${r.word}→${r.replace}`)
+      if (replaced.length) {
+        toast.info(i18n.global.t('composables.agent.bannedReplaced', { words: [...new Set(replaced)].join('、') }))
+      }
+      if (data?.banned_words_remaining?.length) {
+        toast.warning(i18n.global.t('composables.agent.bannedRemaining', { words: data.banned_words_remaining.join('、') }), { duration: 10000 })
+      }
       onDone?.()
     } catch (err: any) {
       toastError(err)

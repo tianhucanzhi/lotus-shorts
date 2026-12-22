@@ -345,7 +345,9 @@
   "composables": {
     "agent": {
       "busy": "작업 실행 중",
-      "done": "완료"
+      "done": "완료",
+      "bannedReplaced": "금지어를 자동 치환했습니다: {words}",
+      "bannedRemaining": "대본에 금지어가 남아 있습니다: {words}. 직접 수정해 주세요"
     }
   },
   "index": {
@@ -577,7 +579,12 @@
       "langNameEn": "영어",
       "langNameJa": "일본어",
       "langNameKo": "한국어",
-      "unifiedSwitchWarning": "{lang}(으)로 전환되었습니다. UI와 AI 콘텐츠 언어가 함께 변경되며 곧 새로고침됩니다…"
+      "unifiedSwitchWarning": "{lang}(으)로 전환되었습니다. UI와 AI 콘텐츠 언어가 함께 변경되며 곧 새로고침됩니다…",
+      "bannedTitle": "AI 리라이트 금지어",
+      "bannedSub": "대본에 넣지 않을 단어(이미지/영상 심사에 걸리기 쉬운 단어 등). 리라이트 시 AI에 알리고 저장 시 다시 검사합니다. 대체어가 있으면 자동 치환, 없으면 AI가 다르게 표현합니다. 내 계정에만 적용",
+      "bannedPlaceholder": "한 줄에 하나, 예:\n바카라 => 카드 게임\n카지노 => 클럽\n마약",
+      "bannedHint": "총 {n}개; 형식 \"단어 => 대체어\", 단어만 쓰면 AI가 다르게 표현",
+      "bannedSaved": "금지어 {n}개를 저장했습니다"
     },
     "ai": {
       "title": "AI 모델 설정",

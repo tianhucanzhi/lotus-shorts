@@ -10,6 +10,9 @@ import { toSnakeCase } from '../utils/transform.js'
 import { logTaskError, logTaskStart, logTaskSuccess } from '../utils/task-logger.js'
 import { getAbsolutePath } from '../utils/storage.js'
 import { posterPathFor } from '../utils/video-poster.js'
+import { probeMedia, resolveFadeDurations } from '../services/ffmpeg-xfade-concat.js'
+import { buildEpisodeSubtitleCues, formatAss, formatSrt } from '../services/subtitle.js'
+import { exportEpisodeJianyingDraft } from '../services/jianying-export.js'
 
 const app = new Hono<{ Variables: AuthVariables }>()
 
@@ -116,6 +119,133 @@ app.delete('/episodes/:id/merges/:mergeId', async (c) => {
   }
 
   return success(c, { id: mergeId, deleted: true })
+})
+
+function parseIdList(raw: string | undefined): number[] | undefined {
+  if (!raw) return undefined
+  const ids = raw.split(',').map(Number).filter(n => Number.isInteger(n) && n > 0)
+  return ids.length ? ids : undefined
+}
+
+function attachmentHeaders(contentType: string, filename: string, asciiFallback: string) {
+  return {
+    'Content-Type': contentType,
+    'Content-Disposition': `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+  }
+}
+
+/**
+ * GET /episodes/:id/subtitles?format=srt|ass&storyboard_ids=1,2 — 整集台词字幕
+ * 默认对齐最近一次成片（含跨场景淡化重叠）；传 storyboard_ids 时按所选镜头排布
+ */
+app.get('/episodes/:id/subtitles', async (c) => {
+  const episodeId = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, episodeId)
+  if (denied) return denied
+  const format = (c.req.query('format') || 'srt').toLowerCase() === 'ass' ? 'ass' : 'srt'
+  const filterIds = parseIdList(c.req.query('storyboard_ids'))
+
+  const [ep] = await db.select().from(schema.episodes).where(eq(schema.episodes.id, episodeId))
+  if (!ep) return notFound(c, '剧集不存在')
+  const [drama] = await db.select().from(schema.dramas).where(eq(schema.dramas.id, ep.dramaId))
+
+  const all = (await db.select().from(schema.storyboards)
+    .where(eq(schema.storyboards.episodeId, episodeId))
+    .orderBy(schema.storyboards.storyboardNumber))
+    .filter(sb => !sb.deletedAt)
+  if (!all.length) return badRequest(c, '当前剧集还没有分镜')
+
+  const clipUrl = (sb: typeof all[number]) => sb.videoUrl || sb.composedVideoUrl || ''
+  let shots = all
+  if (filterIds) {
+    const allow = new Set(filterIds)
+    shots = all.filter(sb => allow.has(sb.id) && clipUrl(sb))
+  } else {
+    // 优先按最近一次成片实际使用的镜头顺序；成片后镜头视频有变动则退回全部有视频的镜头
+    const [latest] = await db.select().from(schema.videoMerges)
+      .where(and(
+        eq(schema.videoMerges.episodeId, episodeId),
+        eq(schema.videoMerges.status, 'completed'),
+        isNull(schema.videoMerges.deletedAt),
+      ))
+      .orderBy(desc(schema.videoMerges.createdAt))
+      .limit(1)
+    let mergedUrls: string[] = []
+    try { mergedUrls = JSON.parse(latest?.scenes || '[]') } catch {}
+    const byUrl = new Map(all.filter(clipUrl).map(sb => [clipUrl(sb), sb]))
+    const fromMerge = mergedUrls.map(u => byUrl.get(u)).filter((sb): sb is typeof all[number] => !!sb)
+    shots = fromMerge.length && fromMerge.length === mergedUrls.length
+      ? fromMerge
+      : all.filter(clipUrl)
+  }
+  if (!shots.length) shots = all
+
+  const probes = await Promise.all(shots.map(async (sb) => {
+    const url = clipUrl(sb)
+    const abs = url ? getAbsolutePath(url) : ''
+    return abs && fs.existsSync(abs) ? probeMedia(abs) : null
+  }))
+  const durations = shots.map((sb, i) => (probes[i]?.duration || sb.duration || 5))
+  const hasVideo = probes.some(Boolean)
+  const fades = hasVideo ? resolveFadeDurations(shots.map(sb => sb.sceneId ?? null), durations) : []
+
+  const cues = buildEpisodeSubtitleCues(
+    shots.map((sb, i) => ({ storyboardNumber: sb.storyboardNumber, description: sb.description, durationSec: durations[i] })),
+    fades,
+  )
+  if (!cues.length) return badRequest(c, '分镜描述中没有识别到角色台词或旁白')
+
+  const firstProbe = probes.find(p => p?.width && p?.height)
+  const portrait = firstProbe ? firstProbe.height > firstProbe.width : drama?.aspectRatio === '9:16'
+  const content = format === 'ass'
+    ? formatAss(cues, {
+      width: firstProbe?.width || (portrait ? 720 : 1280),
+      height: firstProbe?.height || (portrait ? 1280 : 720),
+      title: `${drama?.title || 'Drama'} EP${ep.episodeNumber}`,
+    })
+    : formatSrt(cues)
+
+  const filename = `${drama?.title || 'episode'}_EP${String(ep.episodeNumber).padStart(2, '0')}.${format}`
+  return new Response('\uFEFF' + content, {
+    status: 200,
+    headers: attachmentHeaders(
+      format === 'ass' ? 'text/x-ssa; charset=utf-8' : 'application/x-subrip; charset=utf-8',
+      filename,
+      `subtitles.${format}`,
+    ),
+  })
+})
+
+// GET /episodes/:id/jianying-draft?storyboard_ids=1,2 — 剪映专业版草稿 ZIP
+app.get('/episodes/:id/jianying-draft', async (c) => {
+  const episodeId = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, episodeId)
+  if (denied) return denied
+  try {
+    logTaskStart('MergeAPI', 'jianying-draft', { episodeId })
+    const { filename, zipPath } = await exportEpisodeJianyingDraft(episodeId, parseIdList(c.req.query('storyboard_ids')))
+    const size = fs.statSync(zipPath).size
+    const nodeStream = fs.createReadStream(zipPath)
+    const cleanup = () => fs.rm(zipPath, { force: true }, () => {})
+    nodeStream.on('close', cleanup)
+    nodeStream.on('error', cleanup)
+    const body = new ReadableStream({
+      start(controller) {
+        nodeStream.on('data', chunk => controller.enqueue(new Uint8Array(chunk as Buffer)))
+        nodeStream.on('end', () => controller.close())
+        nodeStream.on('error', err => controller.error(err))
+      },
+      cancel() { nodeStream.destroy() },
+    })
+    logTaskSuccess('MergeAPI', 'jianying-draft', { episodeId, size })
+    return new Response(body, {
+      status: 200,
+      headers: { ...attachmentHeaders('application/zip', filename, 'jianying_draft.zip'), 'Content-Length': String(size) },
+    })
+  } catch (err: any) {
+    logTaskError('MergeAPI', 'jianying-draft', { episodeId, error: err.message })
+    return badRequest(c, err?.message || '导出剪映草稿失败')
+  }
 })
 
 export default app

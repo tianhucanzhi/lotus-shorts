@@ -148,6 +148,7 @@ app.post('/:type/chat', async (c) => {
 
     // 小模型（如本地 qwen）常读完/改写后忘记 save_script：用返回文本由系统落库
     let savedViaFallback = false
+    let bannedWordsRemaining: string[] = []
     if (agentType === 'script_rewriter' && !hasSaveScriptTool(toolCallNames)) {
       const scriptText = extractScriptText(collectAgentText(result))
       if (!scriptText) {
@@ -157,7 +158,8 @@ app.post('/:type/chat', async (c) => {
         })
         return badRequest(c, '剧本改写未保存：模型未调用保存工具，且未返回可保存的文本。请换更强模型或重试。')
       }
-      await persistEpisodeScript(Number(episode_id), scriptText)
+      const saved = await persistEpisodeScript(Number(episode_id), scriptText, c.get('userId') ?? null)
+      bannedWordsRemaining = saved.remaining
       savedViaFallback = true
       logTaskProgress('Agent', 'script-save-fallback', {
         episodeId: episode_id,
@@ -171,6 +173,7 @@ app.post('/:type/chat', async (c) => {
       toolCalls: normalizedToolCalls,
       toolResults: normalizedToolResults,
       savedViaFallback,
+      ...(bannedWordsRemaining.length ? { banned_words_remaining: bannedWordsRemaining } : {}),
     })
   } catch (err: any) {
     const elapsed = ((performance.now() - startTime) / 1000).toFixed(1)

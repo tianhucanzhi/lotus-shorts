@@ -11,6 +11,7 @@ import { now } from '../../utils/response.js'
 import { logTaskProgress, logTaskSuccess } from '../../utils/task-logger.js'
 import { getDramaId, getEpisodeId } from '../context.js'
 import { syncStoryboardCharacters } from '../../services/storyboard-bindings.js'
+import { captureStoryboardsSnapshot } from '../../services/snapshots.js'
 
 async function syncStoryboardProps(storyboardId: number, propIds: number[]) {
   await db.delete(schema.storyboardProps)
@@ -304,6 +305,7 @@ const saveStoryboards = createTool({
       shotNumbers: storyboards.map(sb => sb.shot_number).join(','),
     })
     if (replace_existing === true) {
+      await captureStoryboardsSnapshot(episodeId, 'AI 重拆分镜前自动备份')
       const existingStoryboardRows = await db.select().from(schema.storyboards)
         .where(eq(schema.storyboards.episodeId, episodeId))
       for (const storyboardId of existingStoryboardRows.map(sb => sb.id)) {
@@ -370,6 +372,8 @@ const saveStoryboards = createTool({
     await db.update(schema.episodes)
       .set({ duration: Math.ceil(totalDuration / 60), updatedAt: ts })
       .where(eq(schema.episodes.id, episodeId))
+
+    await captureStoryboardsSnapshot(episodeId, 'AI 生成分镜后自动保存')
 
     logTaskSuccess('StoryboardTool', 'save-complete', {
       episodeId,

@@ -59,7 +59,8 @@ function resolveTargetSize(mediaMeta: MediaProbe[]): { width: number; height: nu
   return { width: Math.max(2, width), height: Math.max(2, height) }
 }
 
-function resolveFadeDurations(sceneKeys: SceneKey[], durations: number[]): number[] {
+/** 相邻镜头交接处的淡化时长（第 i 项为镜头 i 与 i+1 的重叠秒数，0 = 硬切） */
+export function resolveFadeDurations(sceneKeys: SceneKey[], durations: number[]): number[] {
   const fades: number[] = []
   for (let i = 0; i < sceneKeys.length - 1; i++) {
     if (!isCrossScene(sceneKeys[i], sceneKeys[i + 1])) {

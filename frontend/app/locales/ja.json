@@ -345,7 +345,9 @@
   "composables": {
     "agent": {
       "busy": "処理を実行中です",
-      "done": "完了"
+      "done": "完了",
+      "bannedReplaced": "禁止ワードを自動置換しました：{words}",
+      "bannedRemaining": "脚本に禁止ワードが残っています：{words}。手動で修正してください"
     }
   },
   "index": {
@@ -582,7 +584,12 @@
       "langNameEn": "英語",
       "langNameJa": "日本語",
       "langNameKo": "韓国語",
-      "unifiedSwitchWarning": "{lang} に切替しました。UI と AI コンテンツ言語が同期され、まもなく再読み込みします…"
+      "unifiedSwitchWarning": "{lang} に切替しました。UI と AI コンテンツ言語が同期され、まもなく再読み込みします…",
+      "bannedTitle": "AI リライト禁止ワード",
+      "bannedSub": "脚本に含めない語（画像・動画の審査に引っかかりやすい語など）。リライト時に AI へ伝え、保存時に再チェックします。置換語ありは自動置換、なしは AI に言い換えさせます。自分のアカウントのみ有効",
+      "bannedPlaceholder": "1 行に 1 つ。例：\nバカラ => カードゲーム\nカジノ => クラブ\n麻薬",
+      "bannedHint": "{n} 件。形式「語 => 置換語」、語のみの場合は AI が言い換えます",
+      "bannedSaved": "{n} 件の禁止ワードを保存しました"
     },
     "ai": {
       "title": "AIモデル設定",

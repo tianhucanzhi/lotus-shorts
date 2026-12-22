@@ -337,6 +337,18 @@ export const sqliteSchemaStatements = [
     value TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+
+  // 剧本/分镜历史快照（AI 改写、重拆分镜、回滚前自动备份）
+  `CREATE TABLE IF NOT EXISTS episode_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    drama_id INTEGER NOT NULL,
+    episode_id INTEGER NOT NULL,
+    snapshot_type TEXT NOT NULL,
+    label TEXT,
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_episode_snapshots_lookup ON episode_snapshots (episode_id, snapshot_type, id DESC)`,
 ]
 
 /**

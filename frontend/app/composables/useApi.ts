@@ -62,6 +62,39 @@ async function req<T = any>(method: string, path: string, body?: any): Promise<T
   }
 }
 
+function filenameFromDisposition(header: string | null, fallback: string): string {
+  if (!header) return fallback
+  const star = header.match(/filename\*=UTF-8''([^;]+)/i)
+  if (star) {
+    try { return decodeURIComponent(star[1].trim()) } catch { /* fall through */ }
+  }
+  const plain = header.match(/filename="?([^";]+)"?/i)
+  return plain?.[1] || fallback
+}
+
+/** 带登录令牌下载文件（导出字幕/剪映草稿等）；后端返回 JSON 错误时抛出其 message */
+export async function downloadWithAuth(path: string, fallbackName: string): Promise<void> {
+  const resp = await fetch(`${BASE}${path}`, { headers: authHeaders() })
+  const type = resp.headers.get('Content-Type') || ''
+  if (resp.status === 401) {
+    handleUnauthorized()
+    throw new Error('请先登录')
+  }
+  if (!resp.ok || type.includes('application/json')) {
+    const json = await resp.json().catch(() => null)
+    throw new Error(json?.message || `下载失败（${resp.status}）`)
+  }
+  const blob = await resp.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filenameFromDisposition(resp.headers.get('Content-Disposition'), fallbackName)
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 export const api = {
   get: <T = any>(p: string) => req<T>('GET', p),
   post: <T = any>(p: string, b?: any) => req<T>('POST', p, b),
@@ -91,6 +124,10 @@ export const episodeAPI = {
   extractStatus: (id: number) => api.get(`/episodes/${id}/extract-status`),
   generateVideoPrompts: (id: number, model?: string, configId?: number, storyboardIds?: number[]) => api.post(`/episodes/${id}/generate-video-prompts`, { model: model || undefined, config_id: configId || undefined, storyboard_ids: storyboardIds?.length ? storyboardIds : undefined }),
   videoPromptsStatus: (id: number) => api.get(`/episodes/${id}/video-prompts-status`),
+  snapshots: (id: number, type?: 'script' | 'storyboards') => api.get<any[]>(`/episodes/${id}/snapshots${type ? `?type=${type}` : ''}`),
+  snapshotContent: (id: number, snapshotId: number) => api.get<{ content: string }>(`/episodes/${id}/snapshots/${snapshotId}/content`),
+  createSnapshot: (id: number, type: 'script' | 'storyboards', label?: string) => api.post(`/episodes/${id}/snapshots`, { type, label }),
+  restoreSnapshot: (id: number, snapshotId: number) => api.post(`/episodes/${id}/snapshots/${snapshotId}/restore`),
 }
 
 export const storyboardAPI = {
@@ -174,6 +211,15 @@ export const mergeAPI = {
   status: (epId: number) => api.get(`/merge/episodes/${epId}/merge`),
   list: (epId: number) => api.get<any[]>(`/merge/episodes/${epId}/merges`),
   del: (epId: number, mergeId: number) => api.del(`/merge/episodes/${epId}/merges/${mergeId}`),
+  downloadSubtitles: (epId: number, format: 'srt' | 'ass' = 'srt', storyboardIds?: number[]) => {
+    const q = new URLSearchParams({ format })
+    if (storyboardIds?.length) q.set('storyboard_ids', storyboardIds.join(','))
+    return downloadWithAuth(`/merge/episodes/${epId}/subtitles?${q.toString()}`, `subtitles.${format}`)
+  },
+  downloadJianyingDraft: (epId: number, storyboardIds?: number[]) => {
+    const q = storyboardIds?.length ? `?storyboard_ids=${storyboardIds.join(',')}` : ''
+    return downloadWithAuth(`/merge/episodes/${epId}/jianying-draft${q}`, 'jianying_draft.zip')
+  },
 }
 export const aiConfigAPI = {
   list: (t?: string) => api.get(`/ai-configs${t ? `?service_type=${t}` : ''}`),
@@ -303,6 +349,8 @@ export const storageAPI = {
 
 export const settingsAPI = {
   contentLanguage: () => api.get<{ language: string }>('/settings/content-language'),
+  bannedWords: () => api.get<{ words: { word: string; replace: string }[] }>('/settings/banned-words'),
+  setBannedWords: (words: { word: string; replace?: string }[]) => api.put<{ words: { word: string; replace: string }[] }>('/settings/banned-words', { words }),
   setContentLanguage: (language: string) => api.put('/settings/content-language', { language }),
 }
 

@@ -342,6 +342,34 @@
     }
   },
   "components": {
+    "snapshot": {
+      "scriptTitle": "Script History",
+      "storyboardsTitle": "Storyboard History",
+      "sub": "Auto-saved before AI rewrites the script or re-splits storyboards (latest 10 per episode). Restoring also backs up the current state first",
+      "saveNow": "Save Current Version",
+      "saved": "Current version saved",
+      "empty": "No history yet",
+      "auto": "Auto backup",
+      "chars": "{n} chars",
+      "shots": "{n} shots",
+      "preview": "Preview",
+      "collapse": "Collapse",
+      "restore": "Restore",
+      "confirmRestore": "Confirm restore?",
+      "restored": "Restored to the selected version",
+      "entryScript": "History",
+      "entryStoryboards": "Storyboard History"
+    },
+    "exportTools": {
+      "title": "Subtitles & Edit Project",
+      "desc": "Dialogue comes from storyboard descriptions; timing matches the latest merged film (including scene transitions)",
+      "srt": "SRT",
+      "ass": "ASS",
+      "jianying": "CapCut Draft",
+      "jianyingTitle": "Packs storyboard clips + dialogue subtitle track; unzip into the JianyingPro/CapCut draft folder",
+      "downloading": "Packing…",
+      "done": "Download started"
+    },
     "mention": {
       "noMatch": "No matching references",
       "fallbackGroup": "Reference"
@@ -370,7 +398,9 @@
   "composables": {
     "agent": {
       "busy": "Operation in progress",
-      "done": "Done"
+      "done": "Done",
+      "bannedReplaced": "Banned words replaced: {words}",
+      "bannedRemaining": "Script still contains banned words: {words}. Please edit them manually"
     }
   },
   "index": {
@@ -622,7 +652,12 @@
       "langNameEn": "English",
       "langNameJa": "Japanese",
       "langNameKo": "Korean",
-      "unifiedSwitchWarning": "Switched to {lang} — UI and AI content language update together. Refreshing…"
+      "unifiedSwitchWarning": "Switched to {lang} — UI and AI content language update together. Refreshing…",
+      "bannedTitle": "Banned Words for AI Rewrite",
+      "bannedSub": "Keep these words out of scripts (e.g. words that trigger image/video moderation). The AI is told to avoid them; on save, words with a replacement are replaced automatically, others make the AI rephrase. Applies to your account only",
+      "bannedPlaceholder": "One per line, e.g.:\nbaccarat => card game\ncasino => club\ndrugs",
+      "bannedHint": "{n} words; format \"word => replacement\", a bare word lets the AI rephrase",
+      "bannedSaved": "Saved {n} banned words"
     },
     "ai": {
       "title": "AI Model Config",

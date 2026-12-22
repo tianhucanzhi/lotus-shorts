@@ -180,6 +180,16 @@ export const characterVariants = sqliteTable('character_variants', {
   deletedAt: text('deleted_at'),
 })
 
+export const episodeSnapshots = sqliteTable('episode_snapshots', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  dramaId: integer('drama_id').notNull(),
+  episodeId: integer('episode_id').notNull(),
+  snapshotType: text('snapshot_type').notNull(), // 'script' | 'storyboards'
+  label: text('label'),
+  payload: text('payload').notNull(),
+  createdAt: text('created_at').notNull(),
+})
+
 export const storyboardProps = sqliteTable('storyboard_props', {
   storyboardId: integer('storyboard_id').notNull(),
   propId: integer('prop_id').notNull(),

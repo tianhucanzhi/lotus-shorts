@@ -352,6 +352,34 @@
     }
   },
   "components": {
+    "snapshot": {
+      "scriptTitle": "剧本历史版本",
+      "storyboardsTitle": "分镜历史版本",
+      "sub": "AI 改写剧本、重拆分镜前会自动备份（每集各保留最近 10 版）；回滚前也会先备份当前内容",
+      "saveNow": "保存当前版本",
+      "saved": "已保存当前版本",
+      "empty": "还没有历史版本",
+      "auto": "自动备份",
+      "chars": "{n} 字",
+      "shots": "{n} 镜",
+      "preview": "预览",
+      "collapse": "收起",
+      "restore": "回滚到此版",
+      "confirmRestore": "确认回滚？",
+      "restored": "已回滚到所选版本",
+      "entryScript": "历史版本",
+      "entryStoryboards": "分镜历史"
+    },
+    "exportTools": {
+      "title": "字幕与剪辑工程",
+      "desc": "台词取自分镜描述；字幕时间轴与最近一次成片对齐（含跨场景转场）",
+      "srt": "SRT 字幕",
+      "ass": "ASS 字幕",
+      "jianying": "剪映草稿",
+      "jianyingTitle": "打包分镜视频 + 台词字幕轨，解压后放入剪映草稿目录即可打开",
+      "downloading": "正在打包…",
+      "done": "已开始下载"
+    },
     "mention": {
       "noMatch": "无匹配的参考",
       "fallbackGroup": "参考"
@@ -380,7 +408,9 @@
   "composables": {
     "agent": {
       "busy": "操作执行中",
-      "done": "完成"
+      "done": "完成",
+      "bannedReplaced": "已按屏蔽词自动替换：{words}",
+      "bannedRemaining": "剧本中仍含屏蔽词：{words}，请手动修改后再继续"
     }
   },
   "index": {
@@ -632,7 +662,12 @@
       "langNameEn": "English",
       "langNameJa": "日本語",
       "langNameKo": "한국어",
-      "unifiedSwitchWarning": "已切换为 {lang}，界面与 AI 内容语言将同步更新，即将刷新…"
+      "unifiedSwitchWarning": "已切换为 {lang}，界面与 AI 内容语言将同步更新，即将刷新…",
+      "bannedTitle": "AI 改写屏蔽词",
+      "bannedSub": "剧本里不出现这些词（如容易触发生图/生视频内容审核的词）。改写时会告知 AI；保存剧本时再检查：有替换词的自动替换，没有替换词的让 AI 换种说法。只对你自己的账号生效",
+      "bannedPlaceholder": "每行一个，例如：\n百家乐 => 纸牌对局\n赌场 => 娱乐会所\n吸毒",
+      "bannedHint": "共 {n} 个；格式「词 => 替换词」，只写词表示让 AI 换种说法",
+      "bannedSaved": "已保存 {n} 个屏蔽词"
     },
     "ai": {
       "title": "AI模型配置",

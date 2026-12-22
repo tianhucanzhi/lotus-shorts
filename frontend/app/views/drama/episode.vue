@@ -254,6 +254,10 @@
             </div>
             <div class="toolbar-right">
               <span v-if="scriptLen" class="char-count">{{ t('episode.script.charCount', { n: scriptLen }) }}</span>
+              <button v-if="epId" class="btn btn-sm" :disabled="rn" @click="openSnapshots('script')">
+                <History :size="11" />
+                {{ t('components.snapshot.entryScript') }}
+              </button>
               <button v-if="rawContent" class="btn btn-sm" @click="skipRewrite">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/><path d="M13 18l6-6-6-6"/></svg>
                 {{ t('episode.script.skipRewrite') }}
@@ -617,6 +621,10 @@
                   <Loader2 v-if="rt === 'storyboard_breaker'" :size="11" class="animate-spin" />
                   <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                   {{ sbs.length ? t('episode.sb.rebreak') : t('episode.sb.startBreak') }}
+                </button>
+                <button v-if="epId" class="btn btn-sm" :disabled="rn" @click="openSnapshots('storyboards')">
+                  <History :size="11" />
+                  {{ t('components.snapshot.entryStoryboards') }}
                 </button>
                 <button class="btn btn-sm" :disabled="videoPromptBatch.running || !sbs.length" @click="batchVideoPrompts">
                   <Loader2 v-if="videoPromptBatch.running" :size="11" class="animate-spin" />
@@ -1117,6 +1125,38 @@
                 </div>
               </div>
               <div v-else class="export-merge-empty">{{ t('episode.export.empty') }}</div>
+            </div>
+
+            <!-- 字幕与剪映草稿 -->
+            <div class="export-section export-tools-section">
+              <div class="export-section-head">
+                <div class="export-section-heading">
+                  <span class="export-section-title">{{ t('components.exportTools.title') }}</span>
+                  <span class="export-section-meta dim">{{ t('components.exportTools.desc') }}</span>
+                </div>
+                <div class="export-section-actions">
+                  <button class="btn btn-sm" :disabled="!!exportToolBusy" @click="exportSubtitles('srt')">
+                    <Loader2 v-if="exportToolBusy === 'srt'" :size="11" class="animate-spin" />
+                    <Download v-else :size="11" />
+                    {{ t('components.exportTools.srt') }}
+                  </button>
+                  <button class="btn btn-sm" :disabled="!!exportToolBusy" @click="exportSubtitles('ass')">
+                    <Loader2 v-if="exportToolBusy === 'ass'" :size="11" class="animate-spin" />
+                    <Download v-else :size="11" />
+                    {{ t('components.exportTools.ass') }}
+                  </button>
+                  <button
+                    class="btn btn-sm btn-primary"
+                    :disabled="!!exportToolBusy || !exportSelectedReadyIds.length"
+                    :title="t('components.exportTools.jianyingTitle')"
+                    @click="exportJianying"
+                  >
+                    <Loader2 v-if="exportToolBusy === 'jianying'" :size="11" class="animate-spin" />
+                    <Clapperboard v-else :size="11" />
+                    {{ exportToolBusy === 'jianying' ? t('components.exportTools.downloading') : t('components.exportTools.jianying') }}
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- 下方:镜头素材(可勾选) -->
@@ -1932,6 +1972,14 @@
         @confirm="confirmDeleteMerge"
         @cancel="mergeDelete.open = false"
       />
+      <EpisodeSnapshotModal
+        v-if="epId"
+        :open="snapshotModal.open"
+        :episode-id="epId"
+        :type="snapshotModal.type"
+        @close="snapshotModal.open = false"
+        @restored="refresh"
+      />
 
       <div v-if="breakdownPaceOpen" class="overlay">
         <div class="dialog batch-video-dialog">
@@ -1974,7 +2022,7 @@ import { toast } from 'vue-sonner'
 import { useI18n } from 'vue-i18n'
 import {
   Users, FileText, FolderKanban, Clapperboard, Download, Loader2,
-  Plus, X, ListTodo, CircleHelp, Wallet,
+  Plus, X, ListTodo, CircleHelp, Wallet, History,
 } from 'lucide-vue-next'
 import { api, dramaAPI, episodeAPI, storyboardAPI, characterAPI, sceneAPI, propAPI, taskAPI, mergeAPI, aiConfigAPI, uploadAPI } from '~/composables/useApi'
 import { startTour, autoTour } from '~/composables/useTour'
@@ -1983,6 +2031,7 @@ import { resolveTextModelSelection } from '~/utils/text-model-selection'
 import { useRealApiModelPrices } from '~/composables/useRealApiModelPrices'
 import { toastError, mapError, classifyError, MODERATION_RE } from '~/composables/useToast'
 import LocaleSwitcher from '~/components/LocaleSwitcher.vue'
+import EpisodeSnapshotModal from '~/components/EpisodeSnapshotModal.vue'
 import brandLogo from '~/assets/brand-logo.png'
 
 const showBrandImage = ref(true)
@@ -2047,6 +2096,33 @@ function toggleExportSelect(sb) {
 function toggleSelectAllExport() {
   exportSelTouched = true
   exportSelectedIds.value = exportSelectedReadyIds.value.length === exportReadyIds.value.length ? [] : [...exportReadyIds.value]
+}
+
+// 字幕 / 剪映草稿导出（剪映按当前勾选的镜头打包）
+const exportToolBusy = ref('')
+async function exportSubtitles(format) {
+  if (!epId.value || exportToolBusy.value) return
+  exportToolBusy.value = format
+  try {
+    await mergeAPI.downloadSubtitles(epId.value, format)
+  } catch (err) {
+    toastError(err)
+  } finally {
+    exportToolBusy.value = ''
+  }
+}
+async function exportJianying() {
+  if (!epId.value || exportToolBusy.value) return
+  exportToolBusy.value = 'jianying'
+  try {
+    const ids = exportSelectedReadyIds.value.length === exportReadyIds.value.length ? undefined : exportSelectedReadyIds.value
+    await mergeAPI.downloadJianyingDraft(epId.value, ids)
+    toast.success(t('components.exportTools.done'))
+  } catch (err) {
+    toastError(err)
+  } finally {
+    exportToolBusy.value = ''
+  }
 }
 
 async function loadExportMerges() {
@@ -4282,6 +4358,12 @@ function sceneShotCount(sceneId) {
 
 watch(rawContent, v => { localRaw.value = v }, { immediate: true })
 watch(scriptContent, v => { localScript.value = v }, { immediate: true })
+
+// 剧本 / 分镜历史快照弹窗
+const snapshotModal = ref({ open: false, type: 'script' })
+function openSnapshots(type) {
+  snapshotModal.value = { open: true, type }
+}
 
 async function refresh() {
   try {
@@ -8235,6 +8317,7 @@ button.video-task-metric.on { box-shadow: 0 0 0 2px var(--accent); }
 }
 .export-section-title { font-size: 13px; font-weight: 800; color: var(--text-0); }
 .export-section-meta { font-size: 11px; white-space: nowrap; }
+.export-tools-section .export-section-meta { white-space: normal; }
 .export-section-actions {
   display: flex;
   align-items: center;

@@ -45,6 +45,31 @@
             <p class="config-empty">{{ t('settings.general.languageHint') }}</p>
           </section>
 
+          <!-- AI 改写屏蔽词（按用户） -->
+          <section class="card svc-group">
+            <div class="svc-group-head">
+              <div class="svc-group-heading">
+                <span class="svc-group-title">{{ t('settings.general.bannedTitle') }}</span>
+                <div class="svc-group-sub">{{ t('settings.general.bannedSub') }}</div>
+              </div>
+            </div>
+            <div class="banned-body">
+              <textarea
+                v-model="bannedText"
+                class="textarea mono banned-input"
+                rows="8"
+                :placeholder="t('settings.general.bannedPlaceholder')"
+              />
+              <div class="banned-foot">
+                <span class="banned-hint">{{ t('settings.general.bannedHint', { n: parsedBannedWords.length }) }}</span>
+                <button class="btn btn-primary btn-sm" :disabled="bannedSaving || !bannedDirty" @click="saveBannedWords">
+                  <Loader2 v-if="bannedSaving" :size="13" class="animate-spin" />
+                  {{ t('common.save') }}
+                </button>
+              </div>
+            </div>
+          </section>
+
           <!-- 外观主题 -->
           <section class="card svc-group">
             <div class="svc-group-head">
@@ -1454,6 +1479,47 @@ async function setContentLanguage(lang) {
 }
 onMounted(loadContentLanguage)
 
+// ===== 通用：AI 改写屏蔽词（每行「词 => 替换词」，只写词表示让 AI 换说法） =====
+const bannedText = ref('')
+const bannedSavedText = ref('')
+const bannedSaving = ref(false)
+const bannedDirty = computed(() => bannedText.value.trim() !== bannedSavedText.value.trim())
+
+function formatBannedWords(words) {
+  return (words || []).map(w => (w.replace ? `${w.word} => ${w.replace}` : w.word)).join('\n')
+}
+const parsedBannedWords = computed(() => bannedText.value
+  .split(/\r?\n/)
+  .map(line => line.trim())
+  .filter(Boolean)
+  .map((line) => {
+    const [word, ...rest] = line.split(/\s*(?:=>|→)\s*/)
+    return { word: (word || '').trim(), replace: rest.join('').trim() }
+  })
+  .filter(w => w.word))
+
+async function loadBannedWords() {
+  try {
+    const res = await settingsAPI.bannedWords()
+    bannedText.value = formatBannedWords(res?.words)
+    bannedSavedText.value = bannedText.value
+  } catch { /* 保持空 */ }
+}
+async function saveBannedWords() {
+  bannedSaving.value = true
+  try {
+    const res = await settingsAPI.setBannedWords(parsedBannedWords.value)
+    bannedText.value = formatBannedWords(res?.words)
+    bannedSavedText.value = bannedText.value
+    toast.success(t('settings.general.bannedSaved', { n: res?.words?.length || 0 }))
+  } catch (err) {
+    toastError(err)
+  } finally {
+    bannedSaving.value = false
+  }
+}
+onMounted(loadBannedWords)
+
 // agent type 用下划线（script_rewriter），skill 目录按 Mastra 规范用连字符（script-rewriter）
 const skillDirOf = (type) => type.replace(/_/g, '-')
 const skillBelongsTo = (skillId, type) => {
@@ -2234,6 +2300,10 @@ onBeforeUnmount(stopUsagePoll)
 }
 .cfg-model-star { fill: currentColor; }
 .config-empty { font-size: 12px; color: var(--text-3); padding: 14px 20px; }
+.banned-body { padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 10px; }
+.banned-input { width: 100%; min-height: 150px; resize: vertical; font-size: 13px; line-height: 1.6; }
+.banned-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.banned-hint { font-size: 12px; color: var(--text-3); }
 .config-actions {
   display: inline-flex;
   align-items: center;
