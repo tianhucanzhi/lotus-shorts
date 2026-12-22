@@ -61,6 +61,26 @@
 
     <!-- 项目卡片分组网格：用户项目在上，官方示例项目在下独立分区 -->
     <div v-else-if="filteredDramas.length" class="project-sections">
+      <section v-if="!userDramas.length && !searchKeyword.trim() && statusFilter === 'all'" class="project-section">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <h2 class="section-title">我的项目</h2>
+            <span class="section-count">0</span>
+          </div>
+        </div>
+        <div class="project-grid">
+          <button type="button" class="card project-create-card" @click="openCreate">
+            <div class="pcc-cover">
+              <span class="pcc-icon"><Plus :size="20" :stroke-width="2" /></span>
+            </div>
+            <div class="pcc-body">
+              <span class="pcc-title">新建短剧项目</span>
+              <span class="pcc-desc">一句话灵感或已有剧本，AI 全流程协同出片</span>
+              <span class="pcc-cta">立即创建 →</span>
+            </div>
+          </button>
+        </div>
+      </section>
       <section
         v-for="sec in projectSections"
         :key="sec.id"
@@ -358,7 +378,7 @@
 import { toast } from 'vue-sonner'
 import { toastError } from '~/composables/useToast'
 import { useI18n } from 'vue-i18n'
-import { Clock, CircleHelp, Loader2, Sparkles } from 'lucide-vue-next'
+import { Clock, CircleHelp, Loader2, Plus, Sparkles } from 'lucide-vue-next'
 import { dramaAPI, stylePresetAPI, uploadAPI, taskAPI, writerAPI } from '~/composables/useApi'
 import BaseSelect from '~/components/BaseSelect.vue'
 import { startTour, autoTour } from '~/composables/useTour'
@@ -1460,6 +1480,76 @@ onMounted(() => setTimeout(() => autoTour('index', INDEX_TOUR, t), 600))
 }
 .section-toggle:hover {
   border-color: var(--accent);
+  color: var(--accent-text);
+}
+.project-create-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 32%, var(--border));
+  background: var(--panel-bg, var(--surface-raised));
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out), transform 0.16s var(--ease-out);
+}
+.project-create-card:hover {
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgba(163, 59, 43, 0.08), 0 10px 24px rgba(20, 17, 12, 0.07);
+  transform: translateY(-1px);
+}
+.pcc-cover {
+  width: 100%;
+  aspect-ratio: 2.1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(75% 85% at 50% 45%, color-mix(in srgb, var(--accent-bg) 80%, transparent), transparent 72%),
+    linear-gradient(160deg, var(--bg-2) 0%, var(--bg-1) 80%);
+  border-bottom: 1px dashed var(--border);
+}
+.pcc-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-raised);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  color: var(--accent-text);
+  box-shadow: 0 4px 12px rgba(163, 59, 43, 0.1);
+  transition: transform 0.18s var(--ease-out), background 0.18s var(--ease-out), color 0.18s var(--ease-out);
+}
+.project-create-card:hover .pcc-icon {
+  transform: scale(1.06);
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.pcc-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pcc-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-0);
+}
+.pcc-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.pcc-cta {
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
   color: var(--accent-text);
 }
 @media (max-width: 640px) {
