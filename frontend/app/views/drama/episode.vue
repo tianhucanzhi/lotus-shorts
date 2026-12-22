@@ -473,17 +473,6 @@
             <div class="asset-section-title">
               {{ t('common.role') }}
               <button class="asset-add-btn" @click="openAssetCreate('character')"><Plus :size="11" /> {{ t('common.add') }}</button>
-              <button
-                v-if="missingVoiceCharsCount > 0"
-                type="button"
-                class="asset-voice-auto-btn"
-                :disabled="autoAssigningVoices"
-                @click="autoAssignAllVoices"
-              >
-                <Loader2 v-if="autoAssigningVoices" :size="11" class="animate-spin" />
-                <Volume2 v-else :size="11" />
-                <span>{{ autoAssigningVoices ? '分配中...' : `一键自动配音色 (${missingVoiceCharsCount})` }}</span>
-              </button>
             </div>
             <template v-if="visualChars.length">
             <div class="character-asset-grid">
@@ -2063,18 +2052,8 @@
             <div v-if="batchMissingVoiceChars.length" class="batch-voice-guard">
               <div class="bvg-copy">
                 <strong>检测到 {{ batchMissingVoiceChars.length }} 位出场角色未绑定参考音色</strong>
-                <p>{{ batchMissingVoiceChars.map(c => c.name).slice(0, 4).join('、') }} 等角色尚未锁定音色，直接生成可能导致各分镜人声不一致。</p>
+                <p>{{ batchMissingVoiceChars.map(c => c.name).slice(0, 4).join('、') }} 等角色尚未锁定音色；如需固定人声，可在角色详情中手动选择音色、上传音频，或生成单镜后提取人声锁定。</p>
               </div>
-              <button
-                type="button"
-                class="btn btn-sm bvg-btn"
-                :disabled="autoAssigningVoices"
-                @click="autoAssignAllVoices"
-              >
-                <Loader2 v-if="autoAssigningVoices" :size="11" class="animate-spin" />
-                <Volume2 v-else :size="11" />
-                <span>{{ autoAssigningVoices ? '分配中...' : '一键自动配音色' }}</span>
-              </button>
             </div>
             <div
               v-if="batchEstimate.applicable && !batchEstimate.loading && !batchEstimate.ok"

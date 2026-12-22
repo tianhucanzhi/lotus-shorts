@@ -15,7 +15,6 @@ import { eq, and } from 'drizzle-orm'
 import { now } from '../../utils/response.js'
 import { logTaskProgress, logTaskSuccess } from '../../utils/task-logger.js'
 import { getDramaId, getEpisodeId } from '../context.js'
-import { matchVoicePresetForCharacter } from '../../services/voice-presets.js'
 
 // ─── 关联辅助 ────────────────────────────────────────────────
 async function linkCharToEpisode(episodeId: number, characterId: number) {
@@ -217,22 +216,12 @@ const saveDedupCharacters = createTool({
         await linkCharToEpisode(episodeId, existing.id)
         results.merged++
       } else {
-        // 新增角色时自动匹配一套内置参考音色，开箱即锁定分镜人声一致
-        const autoVoice = matchVoicePresetForCharacter({
-          name: char.name,
-          role: char.role,
-          description: char.description,
-          appearance: char.appearance,
-          styling: char.styling,
-        })
         const res = await db.insert(schema.characters).values({
           name: char.name,
           role: char.role || '',
           description: char.description || '',
           appearance: char.appearance || '',
           styling: char.styling || char.description || '',
-          referenceAudios: JSON.stringify([autoVoice.audioUrl]),
-          voiceStyle: autoVoice.voiceStyle,
           dramaId,
           createdAt: ts,
           updatedAt: ts,

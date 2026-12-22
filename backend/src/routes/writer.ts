@@ -35,7 +35,6 @@ import {
   buildMarkdownExport,
   buildPrintableHtmlExport,
 } from '../services/writer-export.js'
-import { matchVoicePresetForCharacter } from '../services/voice-presets.js'
 
 const app = new Hono<{ Variables: AuthVariables }>()
 
@@ -839,14 +838,6 @@ app.post('/:dramaId/sync-assets', async (c) => {
       ch.syncedCharacterId = hit.id
       updatedChars++
     } else {
-      const autoVoice = matchVoicePresetForCharacter({
-        name: ch.name,
-        role: ch.role,
-        description: desc,
-        appearance: ch.appearance,
-        personality: ch.personality,
-        styling: ch.styling,
-      })
       const res = await db.insert(schema.characters).values({
         dramaId,
         name: ch.name.trim(),
@@ -855,8 +846,6 @@ app.post('/:dramaId/sync-assets', async (c) => {
         appearance: ch.appearance || '',
         styling: ch.styling || '',
         personality: ch.personality || '',
-        referenceAudios: JSON.stringify([autoVoice.audioUrl]),
-        voiceStyle: autoVoice.voiceStyle,
         createdAt: ts,
         updatedAt: ts,
       })
