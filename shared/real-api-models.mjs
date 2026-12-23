@@ -54,9 +54,9 @@ export const REAL_API_IMAGE_MODELS = [
 
 /** @type {string[]} */
 export const REAL_API_VIDEO_MODELS = [
+  'seedance-2-6-flash',
   'doubao-seedance-2.5',
   'seedance-2.5-flash',
-  'seedance-2.0-fast',
   'wan3.0-video',
   'happywan',
   'happywan-prime',
@@ -67,8 +67,22 @@ export const REAL_API_VIDEO_MODELS = [
   'kling-v4',
 ]
 
+/** Real-API 已下线的视频模型：存量用户合并时同步移除 */
+export const REAL_API_REMOVED_VIDEO_MODELS = [
+  'seedance-2.0-fast',
+  'seedance-2-0-fast',
+  'seedance-2-6',
+  'seedance-2.6',
+]
+
 /** 旧模型名 / 大厅 model_id → 当前配置用 name（合并时先归一，避免重复条目） */
 export const REAL_API_MODEL_ALIASES = {
+  'seedance-2.6': 'seedance-2-6',
+  'doubao-seedance-2-6': 'seedance-2-6',
+  'doubao-seedance-2.6': 'seedance-2-6',
+  'seedance-2.6-flash': 'seedance-2-6-flash',
+  'doubao-seedance-2-6-flash': 'seedance-2-6-flash',
+  'doubao-seedance-2.6-flash': 'seedance-2-6-flash',
   'seedance-2-5-flash': 'seedance-2.5-flash',
   'seedance-2-0-fast': 'seedance-2.0-fast',
   'doubao-seedance-2-5': 'doubao-seedance-2.5',

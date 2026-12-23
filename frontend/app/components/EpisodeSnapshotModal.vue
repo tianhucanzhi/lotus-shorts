@@ -28,9 +28,18 @@
                     <span class="tag mono">
                       {{ type === 'storyboards' ? t('components.snapshot.shots', { n: item.count }) : t('components.snapshot.chars', { n: item.count }) }}
                     </span>
+                    <span
+                      v-if="type === 'storyboards'"
+                      :class="['snapshot-video-tag', item.video_count > 0 ? 'has-video' : 'no-video']"
+                    >
+                      {{ item.video_count > 0 ? `含 ${item.video_count} 个视频` : '无视频' }}
+                    </span>
                     <span class="snapshot-time mono">{{ formatTime(item.created_at) }}</span>
                   </div>
                   <div v-if="item.summary && previewId !== item.id" class="snapshot-preview">{{ item.summary }}</div>
+                  <div v-if="type === 'storyboards' && confirmId === item.id && !item.video_count" class="snapshot-warn">
+                    ⚠️ 该快照保存时尚未生成视频，回滚后当前视频会自动保留在「回滚前现场」快照中。
+                  </div>
                 </div>
                 <button v-if="type === 'script'" class="btn btn-ghost btn-sm" @click="togglePreview(item.id)">
                   {{ previewId === item.id ? t('components.snapshot.collapse') : t('components.snapshot.preview') }}
@@ -158,6 +167,28 @@ watch(() => [props.open, props.episodeId, props.type], ([isOpen]) => {
 .snapshot-dialog { width: min(680px, calc(100vw - 32px)); }
 .snapshot-heading { flex: 1; min-width: 0; }
 .snapshot-sub { font-size: 12px; color: var(--text-2); margin-top: 4px; line-height: 1.5; }
+.snapshot-video-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.snapshot-video-tag.has-video {
+  background: color-mix(in srgb, var(--success, #16a34a) 14%, var(--surface-raised));
+  color: var(--success, #15803d);
+  border: 1px solid color-mix(in srgb, var(--success, #16a34a) 32%, var(--border));
+}
+.snapshot-video-tag.no-video {
+  background: var(--bg-2, var(--bg-hover));
+  color: var(--text-3);
+  border: 1px solid var(--border);
+}
+.snapshot-warn {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #b45309;
+  line-height: 1.45;
+}
 .snapshot-body { max-height: min(64vh, 560px); overflow-y: auto; }
 .snapshot-empty { padding: 36px 16px; text-align: center; color: var(--text-3); font-size: 13px; display: flex; justify-content: center; }
 .snapshot-list { display: flex; flex-direction: column; gap: 8px; }

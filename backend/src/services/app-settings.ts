@@ -184,8 +184,10 @@ function sanitizeRealApiAccount(raw: unknown): StoredRealApiAccount | null {
 }
 
 /** 读取当前用户（SaaS）/ 全局（独立版）绑定的 Real-API 开户信息 */
-export function getRealApiAccount(): StoredRealApiAccount | null {
-  const key = scopedKey(REAL_API_ACCOUNT_KEY)
+export function getRealApiAccount(userIdOverride?: number | null): StoredRealApiAccount | null {
+  const key = userIdOverride !== undefined
+    ? settingsKeyForUser(REAL_API_ACCOUNT_KEY, userIdOverride)
+    : scopedKey(REAL_API_ACCOUNT_KEY)
   const row = db.select().from(schema.appSettings)
     .where(eq(schema.appSettings.key, key))
     .get()
@@ -194,11 +196,13 @@ export function getRealApiAccount(): StoredRealApiAccount | null {
 }
 
 /** 持久化 Real-API 开户信息到 SQLite（跨浏览器/设备同源后端可恢复） */
-export function setRealApiAccount(account: unknown): StoredRealApiAccount {
+export function setRealApiAccount(account: unknown, userIdOverride?: number | null): StoredRealApiAccount {
   const clean = sanitizeRealApiAccount(account)
   if (!clean) throw new Error('账号信息不完整')
   const value = JSON.stringify(clean)
-  const key = scopedKey(REAL_API_ACCOUNT_KEY)
+  const key = userIdOverride !== undefined
+    ? settingsKeyForUser(REAL_API_ACCOUNT_KEY, userIdOverride)
+    : scopedKey(REAL_API_ACCOUNT_KEY)
   db.insert(schema.appSettings)
     .values({ key, value, updatedAt: now() })
     .onConflictDoUpdate({

@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import type { AuthVariables } from '../middleware/auth.js'
 import { denyUnlessEpisodeOwner, denyUnlessStoryboardOwner } from '../services/access.js'
-import { eq } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, lt } from 'drizzle-orm'
 import { db, getInsertId, schema } from '../db/index.js'
 import { success, created, now, badRequest } from '../utils/response.js'
 import { toSnakeCase } from '../utils/transform.js'
 import { logTaskPayload, logTaskStart, logTaskSuccess } from '../utils/task-logger.js'
+import { extractVideoLastFrame } from '../utils/video-poster.js'
 import {
   getStoryboardCharacterIds,
   getStoryboardCharacterVariantMap,
@@ -127,6 +128,8 @@ app.put('/:id', async (c) => {
     time: 'time', atmosphere: 'atmosphere', result: 'result',
     bgm_prompt: 'bgmPrompt', sound_effect: 'soundEffect',
     video_url: 'videoUrl',
+    first_frame_image: 'firstFrameImage',
+    last_frame_image: 'lastFrameImage',
   }
 
   const updates: Record<string, any> = { updatedAt: now() }
@@ -155,6 +158,102 @@ app.put('/:id', async (c) => {
     propIds: body.prop_ids,
   })
   return success(c)
+})
+
+// POST /storyboards/:id/relay-from-prev — 首尾帧接力：提取上一镜尾帧设为本镜首帧
+app.post('/:id/relay-from-prev', async (c) => {
+  const id = Number(c.req.param('id'))
+  const denied = await denyUnlessStoryboardOwner(c, id)
+  if (denied) return denied
+
+  const [current] = await db.select().from(schema.storyboards).where(eq(schema.storyboards.id, id))
+  if (!current) return badRequest(c, '镜头不存在')
+
+  const [prev] = await db.select().from(schema.storyboards)
+    .where(and(
+      eq(schema.storyboards.episodeId, current.episodeId),
+      lt(schema.storyboards.storyboardNumber, current.storyboardNumber),
+    ))
+    .orderBy(desc(schema.storyboards.storyboardNumber))
+    .limit(1)
+
+  if (!prev) return badRequest(c, '当前已是第 1 镜，没有可接力的上一镜')
+
+  let frameUrl = ''
+  let source: 'video_last_frame' | 'last_frame_image' = 'video_last_frame'
+  if (prev.videoUrl) {
+    try {
+      frameUrl = await extractVideoLastFrame(prev.videoUrl, `relay_s${prev.id}_to_s${current.id}`)
+    } catch (err: any) {
+      return badRequest(c, err?.message || '提取上一镜尾帧失败')
+    }
+  } else if (prev.lastFrameImage) {
+    frameUrl = prev.lastFrameImage
+    source = 'last_frame_image'
+  } else {
+    return badRequest(c, `上一镜（分镜 #${prev.storyboardNumber}）尚未生成视频或设置尾帧，无法接力`)
+  }
+
+  await db.update(schema.storyboards)
+    .set({ firstFrameImage: frameUrl, updatedAt: now() })
+    .where(eq(schema.storyboards.id, current.id))
+
+  logTaskSuccess('StoryboardAPI', 'relay-from-prev', {
+    fromStoryboardId: prev.id,
+    toStoryboardId: current.id,
+    frameUrl,
+    source,
+  })
+  return success(c, {
+    first_frame_image: frameUrl,
+    from_storyboard_id: prev.id,
+    from_storyboard_number: prev.storyboardNumber,
+    source,
+  })
+})
+
+// POST /storyboards/:id/extract-last-frame — 提取当前镜尾帧（可选自动设为下一镜首帧）
+app.post('/:id/extract-last-frame', async (c) => {
+  const id = Number(c.req.param('id'))
+  const denied = await denyUnlessStoryboardOwner(c, id)
+  if (denied) return denied
+
+  const body = await c.req.json().catch(() => ({}))
+  const [current] = await db.select().from(schema.storyboards).where(eq(schema.storyboards.id, id))
+  if (!current) return badRequest(c, '镜头不存在')
+  if (!current.videoUrl) return badRequest(c, '当前分镜尚未生成视频，无法提取尾帧')
+
+  let frameUrl = ''
+  try {
+    frameUrl = await extractVideoLastFrame(current.videoUrl, `lastframe_s${current.id}`)
+  } catch (err: any) {
+    return badRequest(c, err?.message || '提取尾帧失败')
+  }
+
+  let targetStoryboardId: number | null = null
+  let targetStoryboardNumber: number | null = null
+  if (body.apply_to_next !== false) {
+    const [next] = await db.select().from(schema.storyboards)
+      .where(and(
+        eq(schema.storyboards.episodeId, current.episodeId),
+        gt(schema.storyboards.storyboardNumber, current.storyboardNumber),
+      ))
+      .orderBy(asc(schema.storyboards.storyboardNumber))
+      .limit(1)
+    if (next) {
+      await db.update(schema.storyboards)
+        .set({ firstFrameImage: frameUrl, updatedAt: now() })
+        .where(eq(schema.storyboards.id, next.id))
+      targetStoryboardId = next.id
+      targetStoryboardNumber = next.storyboardNumber
+    }
+  }
+
+  return success(c, {
+    frame_url: frameUrl,
+    target_storyboard_id: targetStoryboardId,
+    target_storyboard_number: targetStoryboardNumber,
+  })
 })
 
 // DELETE /storyboards/:id

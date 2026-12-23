@@ -11,6 +11,7 @@ export type SnapshotType = 'script' | 'storyboards'
 const MAX_SNAPSHOTS_PER_TYPE = 10
 
 interface StoryboardSnapshotItem {
+  originalId?: number
   storyboardNumber: number
   sceneId: number | null
   title: string | null
@@ -114,6 +115,7 @@ export async function captureStoryboardsSnapshot(episodeId: number, label = '重
       if (link.variantId != null) characterVariants[String(link.characterId)] = link.variantId
     }
     return {
+      originalId: sb.id,
       storyboardNumber: sb.storyboardNumber,
       sceneId: sb.sceneId,
       title: sb.title,
@@ -172,6 +174,7 @@ export async function listEpisodeSnapshots(episodeId: number, type?: SnapshotTyp
   return rows.map((row) => {
     let summary = ''
     let count = 0
+    let videoCount = 0
     try {
       const parsed = JSON.parse(row.payload)
       if (row.snapshotType === 'script') {
@@ -180,6 +183,7 @@ export async function listEpisodeSnapshots(episodeId: number, type?: SnapshotTyp
         summary = text.slice(0, 120).replace(/\s+/g, ' ')
       } else if (Array.isArray(parsed?.storyboards)) {
         count = parsed.storyboards.length
+        videoCount = parsed.storyboards.filter((s: any) => !!(s?.videoUrl || s?.video_url)).length
         summary = parsed.storyboards
           .slice(0, 3)
           .map((s: any) => `#${s.storyboardNumber} ${(s.description || s.videoPrompt || '').slice(0, 28)}`)
@@ -192,6 +196,7 @@ export async function listEpisodeSnapshots(episodeId: number, type?: SnapshotTyp
       snapshot_type: row.snapshotType,
       label: row.label || '',
       count,
+      video_count: videoCount,
       summary,
       created_at: row.createdAt,
     }
@@ -222,15 +227,31 @@ export async function restoreEpisodeSnapshot(episodeId: number, snapshotId: numb
   }
 
   if (snap.snapshotType === 'storyboards') {
-    const items: StoryboardSnapshotItem[] = Array.isArray(parsed?.storyboards) ? parsed.storyboards : []
-    await captureStoryboardsSnapshot(episodeId, '回滚前自动备份')
+    const items: (StoryboardSnapshotItem & { originalId?: number })[] = Array.isArray(parsed?.storyboards) ? parsed.storyboards : []
+    const currentSbs = (await db.select({
+      id: schema.storyboards.id,
+      storyboardNumber: schema.storyboards.storyboardNumber,
+      videoUrl: schema.storyboards.videoUrl,
+      deletedAt: schema.storyboards.deletedAt,
+    }).from(schema.storyboards).where(eq(schema.storyboards.episodeId, episodeId)))
+      .filter(s => !s.deletedAt)
+    const currentVideoCount = currentSbs.filter(s => !!s.videoUrl).length
+    const backupLabel = currentVideoCount > 0
+      ? `回滚前现场（含 ${currentVideoCount} 个视频）`
+      : '回滚前现场（无视频）'
+    await captureStoryboardsSnapshot(episodeId, backupLabel)
 
     db.transaction((tx) => {
-      const existing = tx.select({ id: schema.storyboards.id })
+      const existing = tx.select({
+        id: schema.storyboards.id,
+        storyboardNumber: schema.storyboards.storyboardNumber,
+      })
         .from(schema.storyboards)
         .where(eq(schema.storyboards.episodeId, episodeId))
         .all()
+      const oldIdByShotNum = new Map<number, number>()
       for (const row of existing) {
+        oldIdByShotNum.set(row.storyboardNumber, row.id)
         tx.delete(schema.storyboardCharacters).where(eq(schema.storyboardCharacters.storyboardId, row.id)).run()
         tx.delete(schema.storyboardProps).where(eq(schema.storyboardProps.storyboardId, row.id)).run()
       }
@@ -269,6 +290,19 @@ export async function restoreEpisodeSnapshot(episodeId: number, snapshotId: numb
         }).run()
         totalDuration += item.duration ?? 10
         const newId = getInsertId(res)
+        // 同步迁移 sys_task.storyboard_id，防止回滚后 V1/V2/V3 历史视频抽卡与关键帧候选池断链
+        const legacyIds = new Set<number>()
+        if (item.originalId) legacyIds.add(Number(item.originalId))
+        const prevSameNumId = oldIdByShotNum.get(item.storyboardNumber)
+        if (prevSameNumId) legacyIds.add(prevSameNumId)
+        for (const oldId of legacyIds) {
+          if (oldId && oldId !== newId) {
+            tx.update(schema.sysTask)
+              .set({ storyboardId: newId })
+              .where(eq(schema.sysTask.storyboardId, oldId))
+              .run()
+          }
+        }
         for (const cid of item.characterIds || []) {
           const variantId = item.characterVariants?.[String(cid)] ?? null
           tx.insert(schema.storyboardCharacters).values({ storyboardId: newId, characterId: cid, variantId }).run()

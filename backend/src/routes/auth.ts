@@ -9,6 +9,8 @@ import {
   toPublicUser,
 } from '../services/auth.js'
 import { badRequest, success, unauthorized } from '../utils/response.js'
+import { autoProvisionRealApiForUser, normalizeClientIp } from '../services/real-api-provision.js'
+import { logTaskSuccess, logTaskWarn } from '../utils/task-logger.js'
 
 const app = new Hono<{ Variables: AuthVariables }>()
 
@@ -25,9 +27,34 @@ app.post('/register', async (c) => {
       email: body.email,
       displayName: body.display_name || body.displayName,
     })
+
+    // 注册成功后自动开通 Real-API 并写入文本/图片/视频三套配置（失败不阻塞注册主流程）
+    let realApiProvisioned = false
+    try {
+      const forwarded = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || ''
+      const clientIp = normalizeClientIp(forwarded.split(',')[0]?.trim())
+      const res = await autoProvisionRealApiForUser(user.id, user.username, clientIp)
+      realApiProvisioned = true
+      logTaskSuccess('Auth', 'register-auto-provision-real-api', {
+        userId: user.id,
+        realApiUsername: res.account.username,
+        createdConfigs: res.createdConfigs,
+      })
+    } catch (provErr: any) {
+      logTaskWarn('Auth', 'register-auto-provision-real-api-failed', {
+        userId: user.id,
+        username: user.username,
+        error: provErr?.message || String(provErr),
+      })
+    }
+
     const token = await signToken(user)
     const row = await findUserById(user.id)
-    return success(c, { token, user: row ? toPublicUser(row) : { ...user, display_name: user.displayName } })
+    return success(c, {
+      token,
+      real_api_provisioned: realApiProvisioned,
+      user: row ? toPublicUser(row) : { ...user, display_name: user.displayName },
+    })
   } catch (err: any) {
     return badRequest(c, err.message || '注册失败')
   }

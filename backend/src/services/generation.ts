@@ -47,6 +47,7 @@ interface GenerateImageParams {
   size?: string
   referenceImages?: string[]
   frameType?: string
+  autoSelect?: boolean
   configId?: number
   /** SaaS：无 drama 任务（如新建封面）用于鉴权 */
   ownerUserId?: number
@@ -95,6 +96,7 @@ export async function generateImage(params: GenerateImageParams): Promise<number
   }, {
     size: params.size || '1920x1080',
     frameType: params.frameType,
+    ...(params.autoSelect === false ? { autoSelect: false } : {}),
     referenceImages: params.referenceImages,
     ...(params.characterVariantId ? { characterVariantId: params.characterVariantId } : {}),
     ...(params.ownerUserId ? { owner_user_id: params.ownerUserId } : {}),
@@ -544,10 +546,19 @@ async function writeBackImageAssets(record: SysTaskRecord, localPath: string) {
   const params = parseTaskParams(record.params)
   if (record.storyboardId) {
     const sbUpdate: Record<string, any> = { updatedAt: now() }
-    if (params.frameType === 'first_frame') sbUpdate.firstFrameImage = localPath
-    else if (params.frameType === 'last_frame') sbUpdate.lastFrameImage = localPath
-    else sbUpdate.composedImage = localPath
-    await db.update(schema.storyboards).set(sbUpdate).where(eq(schema.storyboards.id, record.storyboardId))
+    if (params.frameType === 'first_frame' || params.frameType === 'last_frame') {
+      const [existingSb] = await db.select().from(schema.storyboards).where(eq(schema.storyboards.id, record.storyboardId))
+      const colKey = params.frameType === 'first_frame' ? 'firstFrameImage' : 'lastFrameImage'
+      // 批量抽卡（autoSelect: false）仅在当前槽位为空时自动填充，避免并发覆盖已锁定的帧
+      if (params.autoSelect !== false || !existingSb?.[colKey]) {
+        sbUpdate[colKey] = localPath
+      }
+    } else {
+      sbUpdate.composedImage = localPath
+    }
+    if (Object.keys(sbUpdate).length > 1) {
+      await db.update(schema.storyboards).set(sbUpdate).where(eq(schema.storyboards.id, record.storyboardId))
+    }
   }
   const variantId = Number(params.characterVariantId || 0)
   if (variantId) {

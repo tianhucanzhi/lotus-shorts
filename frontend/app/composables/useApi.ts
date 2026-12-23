@@ -1,4 +1,8 @@
+import { scheduleBalanceRefresh } from '~/composables/useRealApiBalance'
+
 const BASE = '/api/v1'
+
+const CONSUMPTION_POST_RE = /^\/(?:tasks(?:\/|$)|agent(?:\/|$)|writer(?:\/|$)|episodes\/\d+\/(?:extract|generate-video-prompts|batch-video-relay)|characters\/\d+\/generate-image|scenes\/\d+\/generate-image|props\/\d+\/generate-image|dramas\/generate-cover)/i
 
 function authHeaders(extra?: HeadersInit): HeadersInit {
   const headers: Record<string, string> = { ...(extra as Record<string, string> || {}) }
@@ -52,7 +56,13 @@ async function req<T = any>(method: string, path: string, body?: any): Promise<T
     }
 
     console.log(`%c[API] %c${method} ${path} %c${resp.status} %c${ms}ms`, 'color:#888', 'color:#66bb6a', 'color:#66bb6a;font-weight:bold', 'color:#888')
-    return json.data ?? json
+    const data = json.data ?? json
+    if (method === 'POST' && CONSUMPTION_POST_RE.test(path)) {
+      scheduleBalanceRefresh(2000)
+    } else if (method === 'GET' && /^\/tasks\/\d+$/.test(path) && data?.status === 'completed') {
+      scheduleBalanceRefresh(1200)
+    }
+    return data
   } catch (err: any) {
     if (!err.message?.match(/^\d{3}$/)) {
       const ms = Math.round(performance.now() - start)
@@ -129,12 +139,19 @@ export const episodeAPI = {
   snapshotContent: (id: number, snapshotId: number) => api.get<{ content: string }>(`/episodes/${id}/snapshots/${snapshotId}/content`),
   createSnapshot: (id: number, type: 'script' | 'storyboards', label?: string) => api.post(`/episodes/${id}/snapshots`, { type, label }),
   restoreSnapshot: (id: number, snapshotId: number) => api.post(`/episodes/${id}/snapshots/${snapshotId}/restore`),
+  startBatchVideoRelay: (id: number, payload: any) => api.post<any>(`/episodes/${id}/batch-video-relay`, payload),
+  getBatchVideoRelay: (id: number) => api.get<any>(`/episodes/${id}/batch-video-relay`),
+  stopBatchVideoRelay: (id: number) => api.post<any>(`/episodes/${id}/batch-video-relay/stop`),
 }
 
 export const storyboardAPI = {
   create: (data: any) => api.post('/storyboards', data),
   update: (id: number, data: any) => api.put(`/storyboards/${id}`, data),
   del: (id: number) => api.del(`/storyboards/${id}`),
+  relayFromPrev: (id: number) =>
+    api.post<{ first_frame_image: string; from_storyboard_id: number; from_storyboard_number: number; source: string }>(`/storyboards/${id}/relay-from-prev`),
+  extractLastFrame: (id: number, applyToNext = true) =>
+    api.post<{ frame_url: string; target_storyboard_id: number | null; target_storyboard_number: number | null }>(`/storyboards/${id}/extract-last-frame`, { apply_to_next: applyToNext }),
 }
 
 export const characterAPI = {
@@ -453,6 +470,7 @@ export async function streamSSEPost(
     } else if (currentEvent === 'done') {
       donePayload = parsed
       handlers.onDone?.(parsed)
+      scheduleBalanceRefresh(1500)
     } else if (currentEvent === 'error') {
       throw new Error(parsed?.message || '流式生成失败')
     }

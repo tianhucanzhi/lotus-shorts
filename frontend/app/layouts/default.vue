@@ -53,6 +53,18 @@
         <LocaleSwitcher />
         <div v-if="auth.isSaas.value && auth.user.value" class="user-chip user-chip-desktop">
           <span class="user-name">{{ auth.user.value.display_name || auth.user.value.username }}</span>
+          <button
+            v-if="balance.hasAccount.value && balance.balanceUsd.value != null"
+            type="button"
+            class="user-balance"
+            :class="{ 'is-low': balance.balanceUsd.value < 0.5 }"
+            :title="`账户余额 $${Number(balance.balanceUsd.value).toFixed(4)}（点击去充值）`"
+            @click="onGoRecharge"
+          >
+            <RefreshCw v-if="balance.loading.value" :size="11" class="animate-spin" />
+            <Wallet v-else :size="11" :stroke-width="2" />
+            <span class="mono">${{ Number(balance.balanceUsd.value).toFixed(2) }}</span>
+          </button>
           <span v-if="auth.user.value.role === 'admin'" class="user-role">{{ t('layout.user.admin') }}</span>
           <button type="button" class="btn btn-ghost user-logout" @click="onLogout">{{ t('layout.user.logout') }}</button>
         </div>
@@ -73,6 +85,12 @@
                 <ChevronDown :size="13" :stroke-width="2" class="user-chip-caret" />
               </button>
             </template>
+            <AppMenuItem
+              v-if="balance.hasAccount.value && balance.balanceUsd.value != null"
+              @click="onGoRechargeFromMenu"
+            >
+              余额 ${{ Number(balance.balanceUsd.value).toFixed(2) }} · 去充值
+            </AppMenuItem>
             <AppMenuItem danger @click="onLogoutFromMenu">{{ t('layout.user.logout') }}</AppMenuItem>
           </AppMenu>
         </span>
@@ -110,9 +128,11 @@
 </template>
 
 <script setup>
-import { ChevronDown, CircleHelp, LayoutGrid, Settings, Shield, TriangleAlert, Workflow } from 'lucide-vue-next'
+import { ChevronDown, CircleHelp, LayoutGrid, RefreshCw, Settings, Shield, TriangleAlert, Wallet, Workflow } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { aiConfigAPI } from '~/composables/useApi'
+import { useRealApiBalance } from '~/composables/useRealApiBalance'
+import { openRealApiRecharge } from '~/composables/useErrorNotice'
 import brandLogo from '~/assets/brand-logo.png'
 import AppMenu from '~/components/AppMenu.vue'
 import AppMenuItem from '~/components/AppMenuItem.vue'
@@ -121,6 +141,7 @@ import GuideVideoDialog from '~/components/GuideVideoDialog.vue'
 const { t, locale } = useI18n()
 const route = useRoute()
 const auth = useAuth()
+const balance = useRealApiBalance()
 /** 仅已登录且 role=admin 时露出；桌面独立版普通使用不显示 */
 const showAdminNav = computed(() => auth.isLoggedIn.value && auth.user.value?.role === 'admin')
 /** 项目列表、剧详情 /drama/:id 都算「项目」导航 */
@@ -146,13 +167,37 @@ function openGuideVideo() {
 }
 
 function onLogout() {
+  balance.resetBalanceCache()
   auth.logout()
   navigateTo('/')
 }
 
+const onWindowFocusRefreshBalance = () => {
+  if (auth.user.value) void balance.refreshBalance(false)
+}
+watch(() => auth.user.value?.id, (uid) => {
+  if (uid) void balance.refreshBalance(true)
+  else balance.resetBalanceCache()
+}, { immediate: true })
+onMounted(() => {
+  window.addEventListener('focus', onWindowFocusRefreshBalance)
+})
+onUnmounted(() => {
+  window.removeEventListener('focus', onWindowFocusRefreshBalance)
+})
+
 function onLogoutFromMenu() {
   userMenuOpen.value = false
   onLogout()
+}
+
+function onGoRecharge() {
+  void openRealApiRecharge()
+}
+
+function onGoRechargeFromMenu() {
+  userMenuOpen.value = false
+  void openRealApiRecharge()
 }
 
 // 渲染时求值，语言切换即时生效（不能模块级常量固化）
@@ -322,6 +367,32 @@ watch(locale, checkAiConfigs)
   padding: 0 10px !important;
   font-size: 12px !important;
 }
+.user-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.user-balance:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-bg) 80%, var(--surface-raised));
+}
+.user-balance.is-low {
+  border-color: color-mix(in srgb, #d97706 45%, var(--border));
+  background: color-mix(in srgb, #f59e0b 14%, var(--surface-raised));
+  color: #b45309;
+}
+.animate-spin { animation: balance-spin 1s linear infinite; }
+@keyframes balance-spin { to { transform: rotate(360deg); } }
 .nav-link {
   display: flex; align-items: center; gap: 6px;
   min-height: 32px;

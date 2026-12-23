@@ -2,7 +2,16 @@
  * Real-API 一键开户（调用 AI-Middle-Platform 开放接口 openRegisterByInvite）
  * Token 只留在后端，前端不可见。
  */
+import { and, eq } from 'drizzle-orm'
 import { isSaas } from '../config/mode.js'
+import { db, schema } from '../db/index.js'
+import { now } from '../utils/response.js'
+import { getRealApiAccount, setRealApiAccount } from './app-settings.js'
+import {
+  REAL_API_IMAGE_MODELS,
+  REAL_API_TEXT_MODELS,
+  REAL_API_VIDEO_MODELS,
+} from '../../../shared/real-api-models.mjs'
 
 const DEFAULT_BASE = 'https://real-api.yunfm.cn'
 /** 与 Real-API config.LOTUS_ACTIVATION_OPEN_TOKEN 一致；可用环境变量覆盖 */
@@ -282,4 +291,70 @@ export async function createRealApiLoginTicket(
     username: json.data?.username,
     expires_in: json.data?.expires_in,
   }
+}
+
+/**
+ * 新用户注册后自动开通 Real-API 账号，并直接写入文本 / 图片 / 视频三套 AI 服务配置（开箱即用）。
+ * 幂等：已有 Real-API 账号或配置时不重复覆盖/插入。
+ */
+export async function autoProvisionRealApiForUser(
+  userId: number,
+  username: string,
+  clientIp?: string,
+): Promise<{ account: RealApiProvisionResult; createdConfigs: number }> {
+  let saved = getRealApiAccount(userId)
+  let account: RealApiProvisionResult
+  if (saved?.username && saved?.api_key) {
+    account = {
+      username: saved.username,
+      password: saved.password,
+      api_key: saved.api_key,
+      site_url: saved.site_url || realApiBase(),
+      user_id: saved.user_id,
+      activation_code: saved.activation_code,
+      user_invite_code: saved.user_invite_code,
+      balance_usd: saved.balance_usd,
+    }
+  } else {
+    const preferred = sanitizeRealApiUsername(username || 'lotus')
+    account = await provisionRealApiAccount(preferred, clientIp)
+    setRealApiAccount(account, userId)
+  }
+
+  const base = (account.site_url || realApiBase()).replace(/\/+$/, '')
+  const ts = now()
+  const presets = [
+    { serviceType: 'text', name: '莲花文本服务 · Real-API', models: REAL_API_TEXT_MODELS, priority: 101 },
+    { serviceType: 'image', name: '莲花图片服务 · Real-API', models: REAL_API_IMAGE_MODELS, priority: 100 },
+    { serviceType: 'video', name: '莲花视频服务 · Real-API', models: REAL_API_VIDEO_MODELS, priority: 99 },
+  ] as const
+
+  const existingRows = await db.select().from(schema.aiServiceConfigs)
+    .where(eq(schema.aiServiceConfigs.userId, userId))
+
+  let createdConfigs = 0
+  for (const item of presets) {
+    const alreadyHas = existingRows.some((r) =>
+      r.serviceType === item.serviceType
+      && (/real-api\.yunfm\.cn|yunfm\.cn/.test(r.baseUrl || '') || /real-api/i.test(r.name || '')),
+    )
+    if (alreadyHas) continue
+    await db.insert(schema.aiServiceConfigs).values({
+      userId,
+      serviceType: item.serviceType,
+      provider: 'openai',
+      name: item.name,
+      baseUrl: base,
+      apiKey: account.api_key,
+      model: JSON.stringify([...item.models]),
+      priority: item.priority,
+      isDefault: true,
+      isActive: true,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+    createdConfigs++
+  }
+
+  return { account, createdConfigs }
 }

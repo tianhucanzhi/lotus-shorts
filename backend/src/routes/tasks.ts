@@ -205,6 +205,13 @@ app.post('/', async (c) => {
       const effectiveConfig = configId
         ? (await getConfigById(configId)) ?? await getActiveConfig('video')
         : await getActiveConfig('video')
+      const providerKey = (effectiveConfig?.provider || '').toLowerCase()
+      // 首尾帧模式下，Wan 3.0 与 Seedance 2.0 均不支持同时混传 reference_image/video/audio，自动收敛为纯首尾帧控镜
+      if ((videoBody.first_frame_url || videoBody.last_frame_url) && (providerKey === 'aliyun' || providerKey === 'volcengine')) {
+        videoBody.reference_image_urls = []
+        videoBody.reference_video_urls = []
+        videoBody.reference_audio_urls = []
+      }
       const validationError = validateVideoRequest(videoBody, effectiveConfig?.provider)
       if (validationError) return badRequest(c, validationError)
     }
@@ -241,17 +248,28 @@ app.post('/', async (c) => {
       }
     }
 
+    // 分镜关键帧抽图时同样注入项目视觉风格词，确保首尾帧画风与整剧统一
+    let imagePrompt = body.prompt
+    if (type === 'image' && body.storyboard_id && String(imagePrompt || '').trim()) {
+      const dramaId = body.drama_id ?? storyboardDramaId ?? null
+      const stylePrompt = await getDramaStylePrompt(dramaId)
+      if (stylePrompt && !String(imagePrompt).includes(stylePrompt.slice(0, 20))) {
+        imagePrompt = `${stylePrompt}，\n${imagePrompt}`
+      }
+    }
+
     const id = type === 'image'
       ? await generateImage({
         storyboardId: body.storyboard_id,
         dramaId: body.drama_id,
         sceneId: body.scene_id,
         characterId: body.character_id,
-        prompt: body.prompt,
+        prompt: imagePrompt,
         model: body.model,
         size: body.size,
         referenceImages: body.reference_images,
         frameType: body.frame_type,
+        autoSelect: body.auto_select,
         configId,
       })
       : await generateVideo({

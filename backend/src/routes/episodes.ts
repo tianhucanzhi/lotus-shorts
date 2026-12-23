@@ -8,6 +8,7 @@ import { toSnakeCaseArray, toSnakeCase } from '../utils/transform.js'
 import { getActiveConfigId } from '../services/ai.js'
 import { EXTRACT_TARGETS, getExtractionStatus, startExtraction, type ExtractTarget } from '../services/extraction.js'
 import { getVideoPromptBatchStatus, startVideoPromptBatch } from '../services/video-prompts.js'
+import { getSerialVideoRelayStatus, startSerialVideoRelay, stopSerialVideoRelay } from '../services/serial-video-relay.js'
 import {
   captureScriptSnapshot,
   captureStoryboardsSnapshot,
@@ -174,6 +175,66 @@ app.get('/:id/extract-status', async (c) => {
   const denied = await denyUnlessEpisodeOwner(c, id)
   if (denied) return denied
   return success(c, getExtractionStatus(id))
+})
+
+// POST /episodes/:id/batch-video-relay — 后端后台串行首尾帧接力生成（不依赖前端页面是否刷新/关闭）
+app.post('/:id/batch-video-relay', async (c) => {
+  const id = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, id)
+  if (denied) return denied
+  const body = await c.req.json().catch(() => ({}))
+  const [ep] = await db.select().from(schema.episodes).where(eq(schema.episodes.id, id))
+  if (!ep) return badRequest(c, '剧集不存在')
+  const items = Array.isArray(body.items) ? body.items : []
+  if (!items.length) return badRequest(c, '没有可接力生成的分镜')
+
+  const status = startSerialVideoRelay({
+    episodeId: id,
+    dramaId: ep.dramaId,
+    model: body.model,
+    configId: body.config_id,
+    aspectRatio: body.aspect_ratio,
+    resolution: body.resolution,
+    generateAudio: body.generate_audio,
+    items: items.map((x: any) => ({
+      storyboardId: Number(x.storyboard_id),
+      shotNumber: Number(x.shot_number || 0),
+      prompt: String(x.prompt || ''),
+      duration: Number(x.duration || 10),
+      referenceImageUrls: Array.isArray(x.reference_image_urls) ? x.reference_image_urls : [],
+      referenceAudioUrls: Array.isArray(x.reference_audio_urls) ? x.reference_audio_urls : [],
+      firstFrameUrl: x.first_frame_url || undefined,
+      lastFrameUrl: x.last_frame_url || undefined,
+    })),
+  })
+  return success(c, status)
+})
+
+// GET /episodes/:id/batch-video-relay — 查询串行接力实时进度（刷新页面可无缝恢复状态）
+app.get('/:id/batch-video-relay', async (c) => {
+  const id = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, id)
+  if (denied) return denied
+  return success(c, getSerialVideoRelayStatus(id) || {
+    episodeId: id,
+    running: false,
+    cancelled: false,
+    total: 0,
+    currentIndex: 0,
+    currentStoryboardId: null,
+    currentShotNumber: 0,
+    queuedIds: [],
+    completedIds: [],
+    failedIds: [],
+  })
+})
+
+// POST /episodes/:id/batch-video-relay/stop — 停止后续串行接力
+app.post('/:id/batch-video-relay/stop', async (c) => {
+  const id = Number(c.req.param('id'))
+  const denied = await denyUnlessEpisodeOwner(c, id)
+  if (denied) return denied
+  return success(c, stopSerialVideoRelay(id))
 })
 
 // POST /episodes/:id/generate-video-prompts — 异步批量为缺少视频提示词的分镜生成（立即返回，前端轮询状态）

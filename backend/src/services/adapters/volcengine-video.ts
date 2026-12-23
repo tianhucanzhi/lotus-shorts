@@ -44,30 +44,41 @@ export class VolcEngineVideoAdapter implements VideoProviderAdapter {
     }
 
     const prompt = (record.prompt || '').trim()
+    const firstFrame = record.firstFrameUrl?.trim() || ''
+    const lastFrame = record.lastFrameUrl?.trim() || ''
     const refImages = parseUrlArray(record.referenceImageUrls)
     const refVideos = parseUrlArray(record.referenceVideoUrls)
     const refAudios = parseUrlArray(record.referenceAudioUrls)
 
-    if (refImages.length > REF_LIMITS.images || refVideos.length > REF_LIMITS.videos || refAudios.length > REF_LIMITS.audios) {
-      throw new Error(`参考素材超限：图片≤${REF_LIMITS.images}、视频≤${REF_LIMITS.videos}、音频≤${REF_LIMITS.audios}`)
+    const hasKeyFrame = Boolean(firstFrame || lastFrame)
+
+    if (!hasKeyFrame) {
+      if (refImages.length > REF_LIMITS.images || refVideos.length > REF_LIMITS.videos || refAudios.length > REF_LIMITS.audios) {
+        throw new Error(`参考素材超限：图片≤${REF_LIMITS.images}、视频≤${REF_LIMITS.videos}、音频≤${REF_LIMITS.audios}`)
+      }
+      if (refAudios.length > 0 && refImages.length + refVideos.length === 0) {
+        throw new Error('参考音频需要至少 1 个参考图片或视频')
+      }
     }
-    if (refAudios.length > 0 && refImages.length + refVideos.length === 0) {
-      throw new Error('参考音频需要至少 1 个参考图片或视频')
-    }
-    if (!prompt && !refImages.length && !refVideos.length && !refAudios.length) {
-      throw new Error('多模态参考模式需要至少一个参考素材或 prompt')
+    if (!prompt && !hasKeyFrame && !refImages.length && !refVideos.length && !refAudios.length) {
+      throw new Error('视频生成需要至少一个参考素材、首尾帧或 prompt')
     }
 
     const content: any[] = []
     if (prompt) content.push({ type: 'text', text: prompt })
-    for (const url of refImages) {
-      content.push({ type: 'image_url', image_url: { url }, role: 'reference_image' })
-    }
-    for (const url of refVideos) {
-      content.push({ type: 'video_url', video_url: { url }, role: 'reference_video' })
-    }
-    for (const url of refAudios) {
-      content.push({ type: 'audio_url', audio_url: { url }, role: 'reference_audio' })
+    if (hasKeyFrame) {
+      if (firstFrame) content.push({ type: 'image_url', image_url: { url: firstFrame }, role: 'first_frame' })
+      if (lastFrame) content.push({ type: 'image_url', image_url: { url: lastFrame }, role: 'last_frame' })
+    } else {
+      for (const url of refImages) {
+        content.push({ type: 'image_url', image_url: { url }, role: 'reference_image' })
+      }
+      for (const url of refVideos) {
+        content.push({ type: 'video_url', video_url: { url }, role: 'reference_video' })
+      }
+      for (const url of refAudios) {
+        content.push({ type: 'audio_url', audio_url: { url }, role: 'reference_audio' })
+      }
     }
 
     const body: any = {

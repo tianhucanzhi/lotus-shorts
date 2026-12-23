@@ -10,6 +10,7 @@ import {
   REAL_API_REMOVED_TEXT_MODELS,
   REAL_API_IMAGE_MODELS,
   REAL_API_VIDEO_MODELS,
+  REAL_API_REMOVED_VIDEO_MODELS,
   mergeRealApiModels,
 } from '../../../shared/real-api-models.mjs'
 
@@ -598,7 +599,7 @@ function migrateRealApiMediaModels(sqlite: Database.Database) {
   const removedByKind = {
     text: REAL_API_REMOVED_TEXT_MODELS,
     image: [] as string[],
-    video: [] as string[],
+    video: REAL_API_REMOVED_VIDEO_MODELS,
   } as const
   for (const row of rows) {
     const kind = (['text', 'image', 'video'] as const).find((k) => isRealApiServiceConfig(row, k))

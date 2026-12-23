@@ -6,9 +6,9 @@
   "seo": {
     "siteName": "Lotus Shorts",
     "title": "Lotus Shorts — AI short-drama production",
-    "landingTitle": "Lotus Shorts — Upload a novel, ship a 60-ep vertical drama in hours",
+    "landingTitle": "Lotus Shorts — One-line spark, ship a 60-episode hit drama in hours",
     "landingDescription": "Lotus Shorts turns a novel into vertical short drama: rewrite, storyboard, generate images/videos, and export. Versus live-action at ¥50–100k / 3 weeks, expect roughly a few thousand RMB and hours.",
-    "description": "Lotus Shorts turns a story into a finished short drama: script rewrite, character/scene/prop extraction, storyboard breakdown, image and video generation, then export.",
+    "description": "Lotus Shorts takes you from a one-line spark to a 60-episode hit drama: AI scriptwriting, cast & scene design, keyframe video control, subtitles, and Jianying export across 14 hit visual styles.",
     "keywords": "Lotus Shorts,AI short drama,storyboard,text to video,script rewrite,vertical drama",
     "ogDescription": "From story to finished cut: script, assets, storyboards, images, video, and export in one workspace.",
     "loginTitle": "Sign in — Lotus Shorts",
@@ -31,8 +31,8 @@
       "shrink": "Restore"
     },
     "hero": {
-      "headline": "Upload a novel. Ship a 60-episode vertical drama in hours.",
-      "support": "Script rewrite, assets, storyboards, image/video generation and merge — one pipeline for costume, urban, and comic styles.",
+      "headline": "One-line spark. Ship a 60-episode hit drama in hours.",
+      "support": "AI scriptwriting, cast & scene styling, keyframe video control, subtitles and Jianying export — all in one pipeline across 14 hit styles, no script required.",
       "ctaPrimary": "Start free",
       "ctaSecondary": "Watch intro",
       "mockTitle": "Sample Shorts",
@@ -41,22 +41,22 @@
     "intro": {
       "kicker": "Product Film",
       "title": "How an AI short drama gets made",
-      "sub": "From novel to storyboard, images and video, then a finished cut — one studio pipeline.",
+      "sub": "From a one-line spark to AI scriptwriting, cast & scene styling, keyframe video control, and Jianying export — one studio pipeline.",
       "play": "Play intro",
       "badge": "Lotus Shorts · Intro",
       "mute": "Mute",
       "unmute": "Unmute"
     },
     "flow": {
-      "title": "Three steps from text to cut",
-      "sub": "No heavy crew. One workspace for the whole production chain.",
+      "title": "Three steps from spark to cut",
+      "sub": "No writers' room or heavy crew. One workspace for the whole production chain.",
       "previewShot": "Enlarge preview: {title}",
-      "s1Title": "Novel / outline",
-      "s1Desc": "Paste the story and rewrite it into a shootable short-drama script.",
-      "s2Title": "Script · boards · assets",
-      "s2Desc": "Extract cast, scenes, props; break shots and generate looks.",
-      "s3Title": "Export the cut",
-      "s3Desc": "Batch-generate videos, merge episodes, export publish-ready vertical films."
+      "s1Title": "AI Scriptwriting",
+      "s1Desc": "Turn a one-line spark into a story bible & episode beats, or adapt a novel into shootable scripts.",
+      "s2Title": "Assets · Boards · Keyframes",
+      "s2Desc": "Extract cast, scenes, and props; break shots with keyframe drawing and smart frame relay.",
+      "s3Title": "Batch Video & Export",
+      "s3Desc": "Batch-generate videos, compare versions side by side, merge episodes, and export subtitles & Jianying drafts."
     },
     "samples": {
       "title": "Sample wall",

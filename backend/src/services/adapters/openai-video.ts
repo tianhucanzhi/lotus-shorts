@@ -25,8 +25,12 @@ function parseUrlArray(raw?: string | null): string[] {
   }
 }
 
-function modelFamily(model: string): 'seedance' | 'seedance20fast' | 'minimax' | 'minimax-lite' | 'wan' | 'happywan' | 'grok' | 'geminiOmni' | 'other' {
+function modelFamily(model: string): 'seedance' | 'seedance26' | 'seedance26flash' | 'seedance20fast' | 'minimax' | 'minimax-lite' | 'wan' | 'happywan' | 'grok' | 'geminiOmni' | 'other' {
   const m = model.toLowerCase()
+  // seedance-2-6-flash / seedance-2.6-flash：480p / 720p / 1080p，时长 4–30
+  if (m.includes('seedance-2-6-flash') || m.includes('seedance-2.6-flash')) return 'seedance26flash'
+  // seedance-2-6 / seedance-2.6：720p / 1080p / 4k（不支持 480p），时长 4–30
+  if (m.includes('seedance-2-6') || m.includes('seedance-2.6')) return 'seedance26'
   // seedance-2.0-fast / seedance-2-0-fast：时长 4–15，与 2.5 的更长上限区分
   if (
     m === 'seedance-2.0-fast'
@@ -56,7 +60,7 @@ function normalizeGeminiAspectRatio(ratio?: string | null): '16:9' | '9:16' {
 }
 
 function isSeedanceFamily(family: ReturnType<typeof modelFamily>): boolean {
-  return family === 'seedance' || family === 'seedance20fast'
+  return family === 'seedance' || family === 'seedance26' || family === 'seedance26flash' || family === 'seedance20fast'
 }
 
 function isMinimaxFamily(family: ReturnType<typeof modelFamily>): boolean {
@@ -124,6 +128,10 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
         if (urls.length) body.image_urls = [...new Set(urls)]
         const ratio = (record.aspectRatio || '').trim() || '16:9'
         body.aspect_ratio = ratio === 'adaptive' ? '16:9' : ratio
+      } else if (family === 'happywan') {
+        body.generation_type = 'frame'
+        body.image_with_roles = roles
+        body.aspect_ratio = (record.aspectRatio || '').trim() || 'adaptive'
       } else {
         body.image_with_roles = roles
         body.size = 'adaptive'
@@ -140,6 +148,8 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
         body.generation_type = 'reference'
         // happywan 要求参考模式同时带 omni_reference_task_type=reference
         if (family === 'happywan') body.omni_reference_task_type = 'reference'
+      } else if ((family === 'seedance26' || family === 'seedance26flash') && (refImages.length || refVideos.length || refAudios.length)) {
+        body.omni_reference_task_type = 'reference'
       }
       if (family === 'geminiOmni') {
         body.aspect_ratio = normalizeGeminiAspectRatio(record.aspectRatio)
@@ -149,6 +159,8 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
         const ratio = (record.aspectRatio || '').trim()
         if (family === 'grok') {
           body.aspect_ratio = (ratio && ratio !== 'adaptive') ? ratio : '16:9'
+        } else if (family === 'happywan') {
+          body.aspect_ratio = ratio || 'adaptive'
         } else {
           body.size = ratio || 'adaptive'
           if (isMinimaxFamily(family) && ratio) body.aspect_ratio = ratio
@@ -262,6 +274,18 @@ export class OpenAIVideoAdapter implements VideoProviderAdapter {
       if (r === '480p') return family === 'grok' ? '480p' : '480P'
       if (r === '1080p') return family === 'grok' ? '1080p' : '1080P'
       return family === 'grok' ? '720p' : '720P'
+    }
+    // seedance-2-6：仅 720p / 1080p / 4k（不支持 480p，自动升档到 720p）
+    if (family === 'seedance26') {
+      if (r === '4k' || r === '2160p') return '4k'
+      if (r === '1080p') return '1080p'
+      return '720p'
+    }
+    // seedance-2-6-flash：480p / 720p / 1080p（不支持 4k）
+    if (family === 'seedance26flash') {
+      if (r === '480p') return '480p'
+      if (r === '1080p') return '1080p'
+      return '720p'
     }
     // seedance 2.5 / 2.0-fast: 仅 480p / 720p
     if (isSeedanceFamily(family) || family === 'other') {
