@@ -853,7 +853,7 @@ const plans = computed(() => [
   flex-shrink: 0;
 }
 .lp-brand-mark, .lp-brand-fallback {
-  width: 30px; height: 30px; border-radius: 9px;
+  width: 40px; height: 40px; border-radius: 10px;
   object-fit: contain;
   flex-shrink: 0;
 }

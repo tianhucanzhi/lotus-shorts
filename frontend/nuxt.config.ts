@@ -63,9 +63,9 @@ export default defineNuxtConfig({
       link: [
         { rel: 'canonical', href: 'https://shorts.yunfm.cn/' },
         // v 参数用于 favicon 缓存穿透（浏览器对 favicon 缓存独立于 HTTP 缓存，换图必须 bump）
-        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon.png?v=20261031c' },
-        { rel: 'shortcut icon', type: 'image/png', href: '/favicon.png?v=20261031c' },
-        { rel: 'apple-touch-icon', href: '/favicon.png?v=20261031c' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon.png?v=20261226a' },
+        { rel: 'shortcut icon', type: 'image/png', href: '/favicon.png?v=20261226a' },
+        { rel: 'apple-touch-icon', href: '/favicon.png?v=20261226a' },
       ],
       script: [
         {

@@ -267,14 +267,15 @@ watch(locale, checkAiConfigs)
   box-shadow: 0 0 0 3.5px var(--button-focus);
 }
 .brand-mark {
-  width: 32px; height: 32px;
+  width: 40px; height: 40px;
   display: flex; align-items: center; justify-content: center;
-  border-radius: 9px;
+  border-radius: 10px;
   overflow: hidden;
+  flex-shrink: 0;
 }
 .brand-logo {
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
   display: block;
 }

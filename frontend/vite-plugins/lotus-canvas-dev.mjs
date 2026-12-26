@@ -42,8 +42,10 @@ export function lotusCanvasDevPlugin(repoRoot) {
           fs: {
             allow: [canvasRoot, path.resolve(repoRoot, 'shared')],
           },
-          // 与 Nuxt 共用 HTTP 服务器，HMR websocket 不另开端口
-          hmr: nuxtVite.httpServer ? { server: nuxtVite.httpServer } : true,
+          // 禁用嵌入式子 Vite 的 HMR WebSocket：
+          // Nuxt 自身已在 nuxtVite.httpServer 上挂载了 HMR upgrade 监听，
+          // 若子 Vite 再共用同一 httpServer 会触发双 WS upgrade 冲突，导致 /canvas/canvas 客户端不断重连并死循环刷新
+          hmr: false,
         },
       })
 

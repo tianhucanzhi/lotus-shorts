@@ -140,13 +140,12 @@ async function submit() {
   color: inherit;
 }
 .top-brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   overflow: hidden;
   display: grid;
   place-items: center;
-  background: var(--accent-bg);
   flex-shrink: 0;
 }
 .top-brand-logo {
@@ -179,10 +178,10 @@ async function submit() {
   margin-bottom: 22px;
 }
 .brand-mark {
-  width: 52px;
-  height: 52px;
+  width: 64px;
+  height: 64px;
   margin: 0 auto 12px;
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: hidden;
   display: grid;
   place-items: center;

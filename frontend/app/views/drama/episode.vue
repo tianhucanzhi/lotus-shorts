@@ -6436,18 +6436,18 @@ onMounted(() => setTimeout(() => autoTour('episode', EPISODE_TOUR, t), 900))
   box-shadow: 0 0 0 3px var(--button-focus);
 }
 .studio-brand-mark {
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
+  border-radius: 8px;
   overflow: hidden;
   flex-shrink: 0;
 }
 .studio-brand-logo {
-  width: 22px;
-  height: 22px;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
   display: block;
 }
@@ -10964,8 +10964,8 @@ button.video-task-metric.on { box-shadow: 0 0 0 2px var(--accent); }
     box-shadow: var(--shadow-card), 0 1px 0 rgba(255, 255, 255, 0.35) inset;
   }
   .studio-brand-mark {
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
     border-radius: 10px;
   }
   .studio-episode-chip {
