@@ -4,6 +4,7 @@
   </NuxtLayout>
   <Toaster position="top-right" :duration="3000" :theme="resolvedTheme" />
   <ErrorNoticeDialog />
+  <DesktopLicenseGate />
   <MigrateOverlay />
   <ContactFloat
     v-if="!route.path.startsWith('/admin')"
@@ -22,6 +23,7 @@ import { onMounted } from 'vue'
 import { Toaster, toast } from 'vue-sonner'
 import { useI18n } from 'vue-i18n'
 import ContactFloat from '~/components/ContactFloat.vue'
+import DesktopLicenseGate from '~/components/DesktopLicenseGate.vue'
 import ErrorNoticeDialog from '~/components/ErrorNoticeDialog.vue'
 import MigrateOverlay from '~/components/MigrateOverlay.vue'
 import { useDesktopBridge } from '~/composables/useDesktopBridge'

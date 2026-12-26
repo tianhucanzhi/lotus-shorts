@@ -29,6 +29,8 @@ import serverUpdate from './routes/serverUpdate.js'
 import auth from './routes/auth.js'
 import admin from './routes/admin.js'
 import writer from './routes/writer.js'
+import licenseRoutes from './routes/license.js'
+import { getDesktopLicenseView, isDesktopLicenseRequired, startDesktopLicenseHeartbeatLoop } from './services/desktop-license.js'
 import { authContext, requireAuthIfSaas } from './middleware/auth.js'
 import { requestLogger, errorHandler } from './middleware/logger.js'
 import { ensureDefaultAdmin } from './services/auth.js'
@@ -64,6 +66,38 @@ app.use('*', authContext)
 app.use('/api/v1/*', requireAuthIfSaas)
 app.use('/canvas-api/*', requireAuthIfSaas)
 
+// 桌面独立版激活码门禁：未激活或授权已到期/禁用时，锁定核心创作与画布接口
+const LICENSE_ALLOW_PREFIXES = [
+  '/api/v1/health',
+  '/api/v1/license',
+  '/api/v1/auth',
+  '/api/v1/settings',
+  '/api/v1/ai-configs',
+  '/api/v1/ai-providers',
+  '/api/v1/storage',
+  '/api/v1/server-update',
+]
+app.use('/api/v1/*', async (c, next) => {
+  if (!isDesktopLicenseRequired()) return next()
+  const pathname = new URL(c.req.url).pathname
+  if (LICENSE_ALLOW_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return next()
+  }
+  const lic = getDesktopLicenseView()
+  if (!lic.valid) {
+    return c.json({ code: 40301, message: lic.reason || '软件未激活或授权已到期，请先激活' }, 403)
+  }
+  return next()
+})
+app.use('/canvas-api/*', async (c, next) => {
+  if (!isDesktopLicenseRequired()) return next()
+  const lic = getDesktopLicenseView()
+  if (!lic.valid) {
+    return c.json({ code: 40301, message: lic.reason || '软件未激活或授权已到期，请先激活' }, 403)
+  }
+  return next()
+})
+
 // Health check（version 供部署巡检/更新检查核对当前运行版本）
 app.get('/api/v1/health', (c) => c.json({
   status: 'ok',
@@ -97,6 +131,7 @@ api.route('/storage', storage)
 api.route('/settings', settings)
 api.route('/server-update', serverUpdate)
 api.route('/writer', writer)
+api.route('/license', licenseRoutes)
 
 app.route('/api/v1', api)
 
@@ -194,6 +229,7 @@ console.log(`🚀 Lotus Shorts TS server on http://localhost:${port} (mode=${APP
 await ensureDefaultAdmin()
 await resumeInterruptedTasks()
 materializeSamplePackMedia()
+startDesktopLicenseHeartbeatLoop()
 // 桌面独立版：先直写 canvas.db 再拉起 canvas-server，避免端口被占用时示例种丢
 if (!isSaas()) {
   await ensureStandaloneSampleCanvas().catch((err) => {

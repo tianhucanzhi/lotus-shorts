@@ -376,6 +376,11 @@
           </section>
         </div>
 
+        <!-- ===== 关于与授权（激活码、剩余时间、客服微信升级永久版） ===== -->
+        <div v-else-if="tab === 'about'" class="settings-scroll">
+          <SettingsAboutLicense />
+        </div>
+
         <!-- ===== 本地 ComfyUI 工作流（文生图 / 参考生视频） ===== -->
         <div v-else-if="tab === 'comfyui'" class="skills-layout comfyui-layout">
           <aside class="skills-agent-list">
@@ -909,8 +914,9 @@
 </template>
 
 <script setup>
-import { Plus, Pencil, Trash2, FileText, ChevronDown, Check, Loader2, Bot, Cpu, Sparkles, Palette, ExternalLink, Star, HardDrive, Database, Languages, SunMoon, X, Eye, EyeOff, Workflow, Upload, Image as ImageIcon, Clapperboard, Images } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, FileText, ChevronDown, Check, Loader2, Bot, Cpu, Sparkles, Palette, ExternalLink, Star, HardDrive, Database, Languages, SunMoon, X, Eye, EyeOff, Workflow, Upload, Image as ImageIcon, Clapperboard, Images, ShieldCheck } from 'lucide-vue-next'
 import BaseSelect from '~/components/BaseSelect.vue'
+import SettingsAboutLicense from '~/components/SettingsAboutLicense.vue'
 import { toast } from 'vue-sonner'
 import { toastError } from '~/composables/useToast'
 import { useI18n } from 'vue-i18n'
@@ -944,6 +950,7 @@ const baseTabs = computed(() => {
   if (!auth.isSaas.value) {
     tabs.push({ id: 'storage', label: t('settings.tabs.storage'), icon: HardDrive })
   }
+  tabs.push({ id: 'about', label: '关于与授权', icon: ShieldCheck })
   return tabs
 })
 

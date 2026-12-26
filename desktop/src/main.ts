@@ -8,7 +8,7 @@
  * 后端可重启（startBackend）：存储位置迁移 = 停后端 → 搬文件 → 换 currentDataDir →
  * 重启后端（见 migrate.ts）；backendRestarting 期间抑制「异常退出」弹窗。
  */
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, utilityProcess } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell, utilityProcess } from 'electron'
 import type { UtilityProcess } from 'electron'
 import * as net from 'net'
 import * as fs from 'fs'
@@ -305,6 +305,8 @@ function startBackend(): void {
 // ---- 窗口 ----
 
 function createWindow() {
+  // 桌面版默认浅色主题（避免 Windows 深色系统模式下启动成深色界面）
+  nativeTheme.themeSource = 'light'
   // Windows/Linux 默认菜单（File/Edit/...）对本应用无用，直接去掉；macOS 保留系统菜单栏习惯
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
   mainWindow = new BrowserWindow({

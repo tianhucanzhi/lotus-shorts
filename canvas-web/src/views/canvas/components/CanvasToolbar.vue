@@ -4,7 +4,7 @@
       <a href="/app" class="brand-home" :title="$t('canvas.toolbar.brandHomeTitle')">
         <span class="brand-mark">
           <img
-            :src="`${baseUrl}brand/lotus-logo.png?v=20261130d`"
+            :src="`${baseUrl}brand/lotus-logo.png?v=20261226b`"
             class="brand-icon"
             alt=""
           />

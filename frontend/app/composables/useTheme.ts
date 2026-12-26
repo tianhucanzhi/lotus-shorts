@@ -20,6 +20,8 @@ export function readStoredThemeMode(): ThemeMode {
     const v = localStorage.getItem(THEME_STORAGE_KEY)
     if (v && (THEME_MODES as string[]).includes(v)) return v as ThemeMode
   } catch { /* localStorage 不可用时回退默认 */ }
+  // 桌面版（Electron）默认浅色主题；Web 版保持跟随系统
+  if (typeof window !== 'undefined' && (window as any).lotusDesktop) return 'light'
   return 'system'
 }
 

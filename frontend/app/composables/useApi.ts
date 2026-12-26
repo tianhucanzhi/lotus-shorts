@@ -378,6 +378,13 @@ export const storageAPI = {
   info: () => api.get('/storage'),
 }
 
+export const licenseAPI = {
+  status: (refresh = false) => api.get<any>(`/license/status${refresh ? '?refresh=1' : ''}`),
+  registerByInvite: (inviteCode: string) => api.post<any>('/license/register-by-invite', { invite_code: inviteCode }),
+  activate: (code: string) => api.post<any>('/license/activate', { code }),
+  heartbeat: () => api.post<any>('/license/heartbeat', {}),
+}
+
 export const settingsAPI = {
   contentLanguage: () => api.get<{ language: string }>('/settings/content-language'),
   bannedWords: () => api.get<{ words: { word: string; replace: string }[] }>('/settings/banned-words'),
