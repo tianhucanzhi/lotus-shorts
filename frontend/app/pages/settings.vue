@@ -946,16 +946,16 @@ const baseTabs = computed(() => {
     { id: 'agents', label: t('settings.tabs.agents'), icon: Bot },
     { id: 'comfyui', label: t('settings.tabs.comfyui'), icon: Workflow },
   ]
-  // SaaS 多租户不开放本地存储位置切换
+  // SaaS 多租户不开放本地存储位置切换与桌面端激活码授权页
   if (!auth.isSaas.value) {
     tabs.push({ id: 'storage', label: t('settings.tabs.storage'), icon: HardDrive })
+    tabs.push({ id: 'about', label: '关于与授权', icon: ShieldCheck })
   }
-  tabs.push({ id: 'about', label: '关于与授权', icon: ShieldCheck })
   return tabs
 })
 
 watch(() => auth.isSaas.value, (saas) => {
-  if (saas && tab.value === 'storage') tab.value = 'ai'
+  if (saas && (tab.value === 'storage' || tab.value === 'about')) tab.value = 'ai'
 })
 
 // ===== AI Service Configs =====
